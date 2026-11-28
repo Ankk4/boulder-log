@@ -362,7 +362,7 @@ describe('Session Page', () => {
     );
 
     expect(screen.queryByTestId('attempt-button')).not.toBeInTheDocument();
-    expect(screen.getByText(name === 'send' ? 'Sent ✓' : 'Flashed')).toBeInTheDocument();
+    expect(screen.getByText(name === 'send' ? 'Sent' : 'Flashed')).toBeInTheDocument();
     expect(mockDb.attempts.add).not.toHaveBeenCalled();
   });
 

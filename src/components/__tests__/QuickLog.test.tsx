@@ -206,37 +206,53 @@ describe('QuickLog rows', () => {
     expect(onAttempt).toHaveBeenCalledWith('a', AttemptType.SEND);
   });
 
-  it('shows the attempt count by the title', () => {
+  it('attempt button shows the count as a badge', () => {
     renderLog([
       makeProblem({ id: 'a', name: 'A', createdAt: '2025-01-02T10:00:00.000Z' }),
       makeProblem({
         id: 'b',
         name: 'B',
         createdAt: '2025-01-02T11:00:00.000Z',
-        attempts: [attempt],
-      }),
-      makeProblem({
-        id: 'c',
-        name: 'C',
-        createdAt: '2025-01-02T12:00:00.000Z',
         attempts: [attempt, { ...attempt, id: 'y' }],
       }),
     ]);
-    expect(screen.getByText('0 attempts')).toBeInTheDocument();
-    expect(screen.getByText('1 attempt')).toBeInTheDocument();
-    expect(screen.getByText('2 attempts')).toBeInTheDocument();
-    expect(screen.getAllByTestId('attempt-button')[0]).toHaveTextContent(/^Attempt$/);
+    const [second, first] = screen.getAllByTestId('attempt-button');
+    expect(second).toHaveTextContent(/^Attempt2$/);
+    expect(second).toHaveAccessibleName('Attempt, 2 attempts');
+    expect(first).toHaveTextContent(/^Attempt0$/);
+    expect(first).toHaveAccessibleName('Attempt, 0 attempts');
+  });
+
+  it('a done card shows the count in the grade line', () => {
+    renderLog([
+      makeProblem({ id: 'a', frenchGrade: '6b', send: true, attempts: [attempt] }),
+      makeProblem({
+        id: 'b',
+        frenchGrade: '6a',
+        flash: true,
+        attempts: [attempt, { ...attempt, id: 'y' }],
+      }),
+    ]);
+    expect(screen.getByText(/· 1 attempt$/)).toBeInTheDocument();
+    expect(screen.getByText(/· 2 attempts$/)).toBeInTheDocument();
+    expect(screen.queryByText(/Completed/)).not.toBeInTheDocument();
   });
 
   it('attempt is outlined and send is filled', () => {
     renderLog([makeProblem({ id: 'a', frenchGrade: '6b' })]);
-    expect(screen.getByTestId('attempt-button')).toHaveClass('MuiButton-outlined');
-    expect(screen.getByTestId('send-button')).toHaveClass('MuiButton-contained');
+    expect(screen.getByTestId('attempt-button')).toHaveClass(
+      'MuiButton-outlined',
+      'MuiButton-colorPrimary',
+    );
+    expect(screen.getByTestId('send-button')).toHaveClass(
+      'MuiButton-contained',
+      'MuiButton-colorSuccess',
+    );
   });
 
   it('a sent problem shows Sent and no buttons', () => {
     renderLog([makeProblem({ id: 'a', frenchGrade: '6b', send: true })]);
-    expect(screen.getByText('Sent ✓')).toBeInTheDocument();
+    expect(screen.getByText('Sent')).toBeInTheDocument();
     expect(screen.queryByTestId('attempt-button')).not.toBeInTheDocument();
     expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
   });
@@ -244,7 +260,7 @@ describe('QuickLog rows', () => {
   it('a flashed problem shows Flashed', () => {
     renderLog([makeProblem({ id: 'a', frenchGrade: '6b', flash: true })]);
     expect(screen.getByText('Flashed')).toBeInTheDocument();
-    expect(screen.queryByText('Sent ✓')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sent')).not.toBeInTheDocument();
     expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
   });
 
@@ -259,7 +275,7 @@ describe('QuickLog rows', () => {
     const { rerender } = render(<QuickLog {...props} problems={[p]} />);
     expect(screen.getByTestId('send-button')).toBeInTheDocument();
     rerender(<QuickLog {...props} problems={[{ ...p, send: true }]} />);
-    expect(screen.getByText('Sent ✓')).toBeInTheDocument();
+    expect(screen.getByText('Sent')).toBeInTheDocument();
     expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
   });
 

@@ -12,8 +12,14 @@ import {
   List,
   Paper,
   IconButton,
+  Chip,
 } from '@mui/material';
-import { Add as AddIcon, DeleteOutlined as DeleteIcon } from '@mui/icons-material';
+import {
+  Add as AddIcon,
+  Check as CheckIcon,
+  DeleteOutlined as DeleteIcon,
+  Star as StarIcon,
+} from '@mui/icons-material';
 import GradePicker from './GradePicker';
 import InlineNotice from './InlineNotice';
 import type { Notice } from './InlineNotice';
@@ -138,24 +144,28 @@ const QuickLog = ({
                   <Typography variant="subtitle1" noWrap sx={{ flex: 1, minWidth: 0 }}>
                     {problem.name}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
-                    {`${String(attemptCount)} ${attemptCount === 1 ? 'attempt' : 'attempts'}`}
-                  </Typography>
                   {done && (
-                    <Typography
-                      variant="body2"
-                      color="success.main"
-                      sx={{ flexShrink: 0, fontWeight: 'bold' }}
-                    >
-                      {problem.flash ? 'Flashed' : 'Sent ✓'}
-                    </Typography>
+                    <Chip
+                      size="small"
+                      color="success"
+                      icon={problem.flash ? <StarIcon /> : <CheckIcon />}
+                      label={problem.flash ? 'Flashed' : 'Sent'}
+                      sx={{ flexShrink: 0, alignSelf: 'center' }}
+                    />
                   )}
                   <IconButton
                     aria-label={`Delete ${problem.name}`}
                     onClick={() => {
                       onDeleteProblem(problem.id);
                     }}
-                    sx={{ width: 48, height: 48, flexShrink: 0, alignSelf: 'center', my: -1 }}
+                    sx={{
+                      width: 48,
+                      height: 48,
+                      flexShrink: 0,
+                      alignSelf: 'center',
+                      my: -1,
+                      color: 'text.secondary',
+                    }}
                   >
                     <DeleteIcon />
                   </IconButton>
@@ -164,12 +174,32 @@ const QuickLog = ({
                   {problem.frenchGrade && `French Grade: ${problem.frenchGrade}`}
                   {problem.frenchGrade && problem.colorGrade && ' | '}
                   {problem.colorGrade && `Color: ${colorRange(problem.colorGrade)}`}
-                  {done && ' • Completed'}
+                  {done &&
+                    ` · ${String(attemptCount)} ${attemptCount === 1 ? 'attempt' : 'attempts'}`}
                 </Typography>
                 {!done && (
                   <Stack direction="row" sx={{ gap: 1, mt: 1 }}>
                     <Button
                       variant="outlined"
+                      color="primary"
+                      aria-label={`Attempt, ${String(attemptCount)} ${attemptCount === 1 ? 'attempt' : 'attempts'}`}
+                      endIcon={
+                        <Box
+                          component="span"
+                          data-testid="attempt-count"
+                          sx={{
+                            bgcolor: 'primary.main',
+                            color: 'primary.contrastText',
+                            borderRadius: 4,
+                            px: 0.75,
+                            minWidth: 20,
+                            '&&': { fontSize: '0.75rem' },
+                            lineHeight: '20px',
+                          }}
+                        >
+                          {attemptCount}
+                        </Box>
+                      }
                       onClick={() => {
                         onAddAttempt(problem.id, AttemptType.ATTEMPT);
                       }}
@@ -180,6 +210,7 @@ const QuickLog = ({
                     </Button>
                     <Button
                       variant="contained"
+                      color="success"
                       onClick={() => {
                         onAddAttempt(
                           problem.id,
