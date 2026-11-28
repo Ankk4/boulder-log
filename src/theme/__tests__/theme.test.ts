@@ -59,6 +59,26 @@ describe('phase colours', () => {
   });
 });
 
+describe('outlined buttons', () => {
+  it.each(['light', 'dark'] as const)('outlined primary buttons get a tonal fill (%s)', (mode) => {
+    const t = createAppTheme(mode);
+    const variants = t.components?.MuiButton?.variants ?? [];
+    const v = variants.find(
+      (x) =>
+        typeof x.props === 'object' &&
+        'variant' in x.props &&
+        x.props.variant === 'outlined' &&
+        'color' in x.props &&
+        x.props.color === 'primary',
+    );
+    expect(v).toBeDefined();
+    const style = v?.style as Record<string, unknown>;
+    expect(style.backgroundColor).toMatch(/^rgba\(/);
+    expect(style.borderColor).toBe(t.palette.primary.main);
+    expect(style.color).toBe(t.palette.text.primary);
+  });
+});
+
 describe('contrastRatio', () => {
   it('gives 21 for black on white', () => {
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);

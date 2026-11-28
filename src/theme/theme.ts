@@ -1,4 +1,4 @@
-import { createTheme } from '@mui/material/styles';
+import { alpha, createTheme } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
 import { brand } from './brand';
 
@@ -59,6 +59,25 @@ export function createAppTheme(mode: 'light' | 'dark'): Theme {
             inherit: 'p',
           },
         },
+      },
+      MuiButton: {
+        variants: [
+          {
+            props: { variant: 'outlined', color: 'primary' },
+            style: {
+              backgroundColor: alpha(t.primary, 0.14),
+              borderColor: t.primary,
+              color: t.textPrimary,
+              '&:hover': {
+                backgroundColor: alpha(t.primary, 0.22),
+                borderColor: t.primary,
+              },
+              '&.Mui-disabled': {
+                backgroundColor: 'transparent',
+              },
+            },
+          },
+        ],
       },
       MuiCssBaseline: {
         styleOverrides: {
