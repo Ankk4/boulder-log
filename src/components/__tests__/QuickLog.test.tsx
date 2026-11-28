@@ -85,6 +85,30 @@ describe('QuickLog add dialog', () => {
     );
   });
 
+  it('dialog preselects only the French grade when the last problem had both', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', colorGrade: 'Napakka' })]);
+    const dialog = openDialog();
+    expect(within(dialog).getByRole('button', { name: '6b' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(dialog).getByRole('button', { name: '6a+-6b+' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  it('adds a problem with only one grade', () => {
+    const onAdd = renderLog();
+    const dialog = openDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: '6a+-6b+' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '6a' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ frenchGrade: '6a', colorGrade: '' }),
+    );
+  });
+
   it('empty name saves an auto-name', () => {
     const onAdd = renderLog([makeProblem({ id: 'a', frenchGrade: '6b' })]);
     const dialog = openDialog();
@@ -161,7 +185,7 @@ describe('QuickLog rows', () => {
 
   it('row buttons have visible labels and no flash button', () => {
     renderLog([makeProblem({ id: 'a', frenchGrade: '6b', attempts: [attempt] })]);
-    expect(screen.getByTestId('attempt-button')).toHaveTextContent('Attempt (1)');
+    expect(screen.getByTestId('attempt-button')).toHaveTextContent('Attempt');
     expect(screen.getByTestId('send-button')).toHaveTextContent('Send');
     expect(screen.queryByTestId('flash-button')).not.toBeInTheDocument();
   });
@@ -180,30 +204,88 @@ describe('QuickLog rows', () => {
     expect(onAttempt).toHaveBeenCalledWith('a', AttemptType.SEND);
   });
 
-  it('Send is disabled once sent or flashed', () => {
-    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', flash: true })]);
-    expect(screen.getByTestId('send-button')).toBeDisabled();
-  });
-
-  it('attempt disabled and counts the flash after a flash', () => {
-    const flashAttempt = { ...attempt, type: AttemptType.FLASH };
-    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', flash: true, attempts: [flashAttempt] })]);
-    expect(screen.getByTestId('attempt-button')).toBeDisabled();
-    expect(screen.getByTestId('attempt-button')).toHaveTextContent('Attempt (1)');
-  });
-
-  it('attempt counts the send after two attempts and is disabled', () => {
-    const sendAttempt = { ...attempt, type: AttemptType.SEND };
+  it('shows the attempt count by the title', () => {
     renderLog([
+      makeProblem({ id: 'a', name: 'A', createdAt: '2025-01-02T10:00:00.000Z' }),
       makeProblem({
-        id: 'a',
-        frenchGrade: '6b',
-        send: true,
-        attempts: [attempt, { ...attempt, id: 'y' }, sendAttempt],
+        id: 'b',
+        name: 'B',
+        createdAt: '2025-01-02T11:00:00.000Z',
+        attempts: [attempt],
+      }),
+      makeProblem({
+        id: 'c',
+        name: 'C',
+        createdAt: '2025-01-02T12:00:00.000Z',
+        attempts: [attempt, { ...attempt, id: 'y' }],
       }),
     ]);
-    expect(screen.getByTestId('attempt-button')).toHaveTextContent('Attempt (3)');
-    expect(screen.getByTestId('attempt-button')).toBeDisabled();
+    expect(screen.getByText('0 attempts')).toBeInTheDocument();
+    expect(screen.getByText('1 attempt')).toBeInTheDocument();
+    expect(screen.getByText('2 attempts')).toBeInTheDocument();
+    expect(screen.getAllByTestId('attempt-button')[0]).toHaveTextContent(/^Attempt$/);
+  });
+
+  it('attempt is outlined and send is filled', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b' })]);
+    expect(screen.getByTestId('attempt-button')).toHaveClass('MuiButton-outlined');
+    expect(screen.getByTestId('send-button')).toHaveClass('MuiButton-contained');
+  });
+
+  it('a sent problem shows Sent and no buttons', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', send: true })]);
+    expect(screen.getByText('Sent ✓')).toBeInTheDocument();
+    expect(screen.queryByTestId('attempt-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
+  });
+
+  it('a flashed problem shows Flashed', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', flash: true })]);
+    expect(screen.getByText('Flashed')).toBeInTheDocument();
+    expect(screen.queryByText('Sent ✓')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
+  });
+
+  it('sending swaps the buttons for the label', () => {
+    const p = makeProblem({ id: 'a', frenchGrade: '6b' });
+    const props = { sessionId: 's1', onAddProblem: vi.fn(), onAddAttempt: vi.fn() };
+    const { rerender } = render(<QuickLog {...props} problems={[p]} />);
+    expect(screen.getByTestId('send-button')).toBeInTheDocument();
+    rerender(<QuickLog {...props} problems={[{ ...p, send: true }]} />);
+    expect(screen.getByText('Sent ✓')).toBeInTheDocument();
+    expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
+  });
+
+  it('undo notice shows on a sent card', () => {
+    render(
+      <QuickLog
+        sessionId="s1"
+        problems={[makeProblem({ id: 'a', send: true, frenchGrade: '6b' })]}
+        onAddProblem={vi.fn()}
+        onAddAttempt={vi.fn()}
+        problemNotice={{ problemId: 'a', message: 'Send logged', severity: 'info' }}
+      />,
+    );
+    expect(screen.getByText(/Send logged/)).toBeInTheDocument();
+  });
+
+  it('lists problems newest first', () => {
+    renderLog([
+      makeProblem({ id: 'a', name: 'Old', createdAt: '2025-01-02T10:00:00.000Z' }),
+      makeProblem({ id: 'b', name: 'New', createdAt: '2025-01-02T12:00:00.000Z' }),
+    ]);
+    const names = screen.getAllByText(/^(Old|New)$/).map((n) => n.textContent);
+    expect(names).toEqual(['New', 'Old']);
+  });
+
+  it('a problem added later renders first', () => {
+    const props = { sessionId: 's1', onAddProblem: vi.fn(), onAddAttempt: vi.fn() };
+    const a = makeProblem({ id: 'a', name: 'Old', createdAt: '2025-01-02T10:00:00.000Z' });
+    const b = makeProblem({ id: 'b', name: 'New', createdAt: '2025-01-02T12:00:00.000Z' });
+    const { rerender } = render(<QuickLog {...props} problems={[a]} />);
+    rerender(<QuickLog {...props} problems={[a, b]} />);
+    const names = screen.getAllByText(/^(Old|New)$/).map((n) => n.textContent);
+    expect(names).toEqual(['New', 'Old']);
   });
 
   it('no one-tap add button', () => {

@@ -50,8 +50,9 @@ const QuickLog = ({
   const lastTime = label && history ? summarizeLastTime(history, sessionId, label) : null;
 
   const openDialog = () => {
-    setNewFrenchGrade(last?.frenchGrade ?? '');
-    setNewColorGrade(last?.colorGrade ?? '');
+    const french = last?.frenchGrade ?? '';
+    setNewFrenchGrade(french);
+    setNewColorGrade(french ? '' : (last?.colorGrade ?? ''));
     setNewProblemName('');
     setIsAddingProblem(true);
   };
@@ -60,7 +61,7 @@ const QuickLog = ({
 
   const handleAddProblem = () => {
     const frenchGrade = sanitizeGrade(newFrenchGrade);
-    const colorGrade = sanitizeGrade(newColorGrade);
+    const colorGrade = frenchGrade ? '' : sanitizeGrade(newColorGrade);
     const gradeText = gradeLabel({ frenchGrade, colorGrade });
     const name = sanitizeProblemName(newProblemName) || autoName(problems, gradeText);
 
@@ -101,12 +102,14 @@ const QuickLog = ({
           py: 1,
           position: { xs: 'sticky', md: 'static' },
           bottom: 'calc(56px + env(safe-area-inset-bottom))',
-          bgcolor: 'background.default',
+          bgcolor: 'inherit',
+          backgroundImage: 'inherit',
           zIndex: 1,
         }}
       >
         <Button
           variant="contained"
+          fullWidth
           startIcon={<AddIcon />}
           onClick={openDialog}
           sx={{ minHeight: 48 }}
@@ -121,53 +124,67 @@ const QuickLog = ({
       )}
 
       <List>
-        {problems.map((problem) => {
-          const attemptCount = problem.attempts.length;
-          return (
-            <Paper key={problem.id} sx={{ mb: 2, p: 1.5 }}>
-              <Typography variant="subtitle1" noWrap>
-                {problem.name}
-                {problem.flash && ' 🌟'}
-                {problem.send && ' ✓'}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {problem.frenchGrade && `French Grade: ${problem.frenchGrade}`}
-                {problem.frenchGrade && problem.colorGrade && ' | '}
-                {problem.colorGrade && `Color: ${colorRange(problem.colorGrade)}`}
-                {(problem.flash || problem.send) && ' • Completed'}
-              </Typography>
-              <Stack direction="row" sx={{ gap: 1, mt: 1 }}>
-                <Button
-                  variant="contained"
-                  onClick={() => {
-                    onAddAttempt(problem.id, AttemptType.ATTEMPT);
-                  }}
-                  disabled={problem.flash || problem.send}
-                  sx={{ minHeight: 48, flex: 1, minWidth: 0 }}
-                  data-testid="attempt-button"
-                >
-                  {`Attempt (${String(attemptCount)})`}
-                </Button>
-                <Button
-                  variant="contained"
-                  color={problem.send || problem.flash ? 'success' : 'primary'}
-                  onClick={() => {
-                    onAddAttempt(
-                      problem.id,
-                      problem.attempts.length === 0 ? AttemptType.FLASH : AttemptType.SEND,
-                    );
-                  }}
-                  disabled={problem.flash || problem.send}
-                  sx={{ minHeight: 48, flex: 1, minWidth: 0 }}
-                  data-testid="send-button"
-                >
-                  Send
-                </Button>
-              </Stack>
-              {problemNotice?.problemId === problem.id && <InlineNotice {...problemNotice} />}
-            </Paper>
-          );
-        })}
+        {[...problems]
+          .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
+          .map((problem) => {
+            const attemptCount = problem.attempts.length;
+            const done = problem.flash || problem.send;
+            return (
+              <Paper key={problem.id} sx={{ mb: 2, p: 1.5 }}>
+                <Stack direction="row" sx={{ gap: 1, alignItems: 'baseline' }}>
+                  <Typography variant="subtitle1" noWrap sx={{ flex: 1, minWidth: 0 }}>
+                    {problem.name}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
+                    {`${String(attemptCount)} ${attemptCount === 1 ? 'attempt' : 'attempts'}`}
+                  </Typography>
+                  {done && (
+                    <Typography
+                      variant="body2"
+                      color="success.main"
+                      sx={{ flexShrink: 0, fontWeight: 'bold' }}
+                    >
+                      {problem.flash ? 'Flashed' : 'Sent ✓'}
+                    </Typography>
+                  )}
+                </Stack>
+                <Typography variant="body2" color="text.secondary">
+                  {problem.frenchGrade && `French Grade: ${problem.frenchGrade}`}
+                  {problem.frenchGrade && problem.colorGrade && ' | '}
+                  {problem.colorGrade && `Color: ${colorRange(problem.colorGrade)}`}
+                  {done && ' • Completed'}
+                </Typography>
+                {!done && (
+                  <Stack direction="row" sx={{ gap: 1, mt: 1 }}>
+                    <Button
+                      variant="outlined"
+                      onClick={() => {
+                        onAddAttempt(problem.id, AttemptType.ATTEMPT);
+                      }}
+                      sx={{ minHeight: 48, flex: 1, minWidth: 0 }}
+                      data-testid="attempt-button"
+                    >
+                      Attempt
+                    </Button>
+                    <Button
+                      variant="contained"
+                      onClick={() => {
+                        onAddAttempt(
+                          problem.id,
+                          attemptCount === 0 ? AttemptType.FLASH : AttemptType.SEND,
+                        );
+                      }}
+                      sx={{ minHeight: 48, flex: 1, minWidth: 0 }}
+                      data-testid="send-button"
+                    >
+                      Send
+                    </Button>
+                  </Stack>
+                )}
+                {problemNotice?.problemId === problem.id && <InlineNotice {...problemNotice} />}
+              </Paper>
+            );
+          })}
       </List>
 
       <Dialog

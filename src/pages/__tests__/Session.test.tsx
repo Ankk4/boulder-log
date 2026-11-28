@@ -351,7 +351,7 @@ describe('Session Page', () => {
   it.each([
     ['send', { send: true }],
     ['flash', { flash: true }],
-  ] as const)('disables Attempt once the problem is %s', (_name, status) => {
+  ] as const)('shows the label and no Attempt button once the problem is %s', (name, status) => {
     const problem: SessionProblem = { ...mockProblem, ...status };
     vi.mocked(useCurrentSession).mockReturnValue({ ...mockSession, problems: [problem] });
 
@@ -361,9 +361,8 @@ describe('Session Page', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByTestId('attempt-button'));
-
-    expect(screen.getByTestId('attempt-button')).toBeDisabled();
+    expect(screen.queryByTestId('attempt-button')).not.toBeInTheDocument();
+    expect(screen.getByText(name === 'send' ? 'Sent ✓' : 'Flashed')).toBeInTheDocument();
     expect(mockDb.attempts.add).not.toHaveBeenCalled();
   });
 
