@@ -22,8 +22,8 @@ Rules for splitting:
 ## T2 — QuickLog cards: one-grade add, newest first, count by title, outlined/filled buttons, sent labels, add bar surface
 - covers: [R2, R3, R4, R5, R6, R7, R8, R13, R14]
 - runner: implementer
-- allowed files: `src/components/QuickLog.tsx`, `src/components/__tests__/QuickLog.test.tsx`
-- check: `npx vitest run src/components/__tests__/QuickLog.test.tsx`
+- allowed files: `src/components/QuickLog.tsx`, `src/components/__tests__/QuickLog.test.tsx`, `src/pages/__tests__/Session.test.tsx`
+- check: `npx vitest run src/components/__tests__/QuickLog.test.tsx src/pages/__tests__/Session.test.tsx`
 - tests to add: the R2–R8 test names from `spec.md`. Update the existing `Attempt (n)` assertions to the R5 count (say so in the report; intended behaviour change). Update "dialog preselects the last grades" only if it breaks.
 - parallel-safe: no
 - schema-change: no
