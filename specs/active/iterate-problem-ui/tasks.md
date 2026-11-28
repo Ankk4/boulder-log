@@ -98,3 +98,18 @@ Rules for splitting:
   - Swatch: reuse `colorGrades` from `src/utils/grades.ts` (add a small exported lookup there only if needed, with a test in `src/utils/__tests__/` — then add those two files to this task's report as a deviation; prefer an inline `find`). Match the GradePicker swatch look (rounded square, `text.secondary` border), ~14px. Give it `aria-hidden` and keep the range as text.
   - Row order: name (`noWrap`, flex 1, minWidth 0), grade (flexShrink 0), chip, delete. Remove the second Typography line entirely.
   - Drop `color="primary"` from Attempt only if T5's override makes it redundant; leaving it is fine.
+
+## T7 — Flashed star colour and header alignment
+- covers: [R17, R18]
+- runner: implementer
+- allowed files: `src/components/QuickLog.tsx`, `src/components/__tests__/QuickLog.test.tsx`
+- check: `npx vitest run src/components/__tests__/QuickLog.test.tsx`
+- tests to add: the R17 and R18 test names from `spec.md`.
+- parallel-safe: no
+- schema-change: no
+- depends-on: [T5, T6]
+- notes:
+  - Added after the user's third screenshot (`.shots/20261128-060724.png`): grades floated right next to chips of different widths, so they didn't line up.
+  - R17: set the Chip's icon colour via `sx={{ '& .MuiChip-icon': { color: 'secondary.main' } }}` (MUI sets the filled chip icon colour itself, so a plain `color` prop on the icon may lose; check it wins). Test can assert the sx/class or the icon's `color` style; pick what's not brittle.
+  - R18: two inner Stacks: left `{ flex: 1, minWidth: 0 }` with name (`noWrap`, `minWidth: 0`) then grade (`flexShrink: 0`); right `{ flexShrink: 0 }` with chip then delete. `alignItems: 'center'` on all rows. The test asserts DOM grouping (grade and name share a parent; chip and delete share another), not pixels.
+  - Problem order is unchanged (R4).
