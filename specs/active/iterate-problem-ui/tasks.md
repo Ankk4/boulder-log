@@ -113,3 +113,17 @@ Rules for splitting:
   - R17: set the Chip's icon colour via `sx={{ '& .MuiChip-icon': { color: 'secondary.main' } }}` (MUI sets the filled chip icon colour itself, so a plain `color` prop on the icon may lose; check it wins). Test can assert the sx/class or the icon's `color` style; pick what's not brittle.
   - R18: two inner Stacks: left `{ flex: 1, minWidth: 0 }` with name (`noWrap`, `minWidth: 0`) then grade (`flexShrink: 0`); right `{ flexShrink: 0 }` with chip then delete. `alignItems: 'center'` on all rows. The test asserts DOM grouping (grade and name share a parent; chip and delete share another), not pixels.
   - Problem order is unchanged (R4).
+
+## T8 — Active-then-completed order, grade before name
+- covers: [R4, R18]
+- runner: implementer
+- allowed files: `src/components/QuickLog.tsx`, `src/components/__tests__/QuickLog.test.tsx`, `src/pages/__tests__/Session.test.tsx`
+- check: `npx vitest run src/components/__tests__/QuickLog.test.tsx src/pages/__tests__/Session.test.tsx`
+- tests to add: the two new R4 test names, and rename/update "the grade follows the name and the chip sits with delete" to the R18 name, asserting the grade element comes before the name in DOM order (intended behaviour change; say so).
+- parallel-safe: no
+- schema-change: no
+- depends-on: [T7]
+- notes:
+  - User's direction after T7: newest added on top, completed sink to the bottom, completed also newest-first by `createdAt`.
+  - R4: one comparator on a copy: `done` (flash || send) ascending, then `createdAt` desc. Don't mutate the prop. Existing R4 tests should still pass where all problems are active; check any Session tests that rely on card order.
+  - R18: swap order inside the left group: grade group (`flexShrink: 0`) first, then name (`noWrap`, `minWidth: 0`). Keep the right group unchanged.
