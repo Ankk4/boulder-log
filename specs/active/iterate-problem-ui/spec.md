@@ -30,9 +30,9 @@ On the live Session screen, a climber sees their newest problem right under Add,
 - **R4**: Problem cards are listed newest first by `createdAt`. When a problem is added while the list is shown, it appears at the top. _Check:_ `src/components/__tests__/QuickLog.test.tsx › "lists problems newest first"` and `› "a problem added later renders first"` (rerender with an extra problem)
 
 ### Card buttons and sent state
-- **R5**: On an active card the attempt count is a number badge inside the Attempt button (label stays `Attempt`, badge shows `N`, `0` included). On a sent or flashed card the count sits in the grade line as `· 1 attempt` / `· N attempts`. Both count every logged attempt including the flash or send. _Check:_ `src/components/__tests__/QuickLog.test.tsx › "attempt button shows the count as a badge"`, `› "a done card shows the count in the grade line"`
+- **R5**: On an active card the attempt count is a number badge inside the Attempt button (label stays `Attempt`, badge shows `N`, `0` included). On a sent card the count is in the chip as `Sent · N`; a flashed card's chip stays `Flashed`. Counts include the flash or send. _Check:_ `src/components/__tests__/QuickLog.test.tsx › "attempt button shows the count as a badge"`, `› "a sent chip shows the attempt count"`
 - **R6**: On an active card, Attempt is an outlined button in the primary colour (not the default grey) and Send is a filled button in the `success` colour. Both keep the existing behaviour (Send logs a flash with no attempts, otherwise a send). The delete icon uses the secondary text colour. _Check:_ `src/components/__tests__/QuickLog.test.tsx › "attempt is outlined and send is filled"` (also asserts Send uses the success colour), plus manual: R10's run → Attempt doesn't look disabled and Send is clearly the main action.
-- **R7**: A sent card shows a green `Sent` chip with a check icon and a flashed card shows a green `Flashed` chip with a star icon, right after the title. Neither shows Attempt or Send buttons, and the grade line drops `• Completed`. The swap happens while the card is shown, not only on mount. _Check:_ `src/components/__tests__/QuickLog.test.tsx › "a sent problem shows Sent and no buttons"`, `› "a flashed problem shows Flashed"`, `› "sending swaps the buttons for the label"` (rerender the same problem with `send: true`)
+- **R7**: A sent card shows a green `Sent · N` chip with a check icon and a flashed card shows a green `Flashed` chip with a star icon, on the title row. Neither shows Attempt or Send buttons. The swap happens while the card is shown, not only on mount. _Check:_ `src/components/__tests__/QuickLog.test.tsx › "a sent problem shows Sent and no buttons"`, `› "a flashed problem shows Flashed"`, `› "sending swaps the buttons for the label"` (rerender the same problem with `send: true`)
 - **R8**: The inline undo notice for a problem still renders on that problem's card after it is sent or flashed, so "Send logged · Undo" stays reachable. _Check:_ `src/components/__tests__/QuickLog.test.tsx › "undo notice shows on a sent card"`
 
 ### Quick delete
@@ -44,6 +44,8 @@ On the live Session screen, a climber sees their newest problem right under Add,
 ### Add bar
 - **R13**: The Add Problem bar has the same background as the card around it, so no darker band shows. It stays sticky above the bottom nav on phones, and the Add Problem button spans the full width. The Add Problem dialog stays a dialog. _Check:_ manual: `npm start` → `box-shot` at `390x844` with ≥ 4 problems, scrolled → no visible band behind Add, the bar sticks above the nav, and the button is full width; at desktop width the bar is static.
 - **R14**: Visual pass on the sent state. _Check:_ manual: same run as R13 → sent and flashed cards are visibly shorter than active ones, and the `Sent` / `Flashed` chip is readable in dark and light theme.
+- **R15**: Outlined buttons in the primary colour (Attempt, Check-in, and any other default outlined button) don't look disabled in either theme: a theme override in `src/theme/theme.ts` gives them a light tinted fill of the primary colour, a full-opacity primary border and `text.primary` text. Contained and text buttons are unchanged. _Check:_ `src/theme/__tests__/theme.test.ts › "outlined primary buttons get a tonal fill"`, plus manual: R13's run in both themes → Attempt and Check-in look tappable, and Send / Finish still read as the main action.
+- **R16**: Each card's top row holds name, grade, chip (when done) and delete. The grade is the French grade as text, or for a colour grade a colour swatch plus the range with no `Color:` / `French Grade:` prefix. There is no separate grade line, so a done card is one row. A legacy problem with both grades shows both. _Check:_ `src/components/__tests__/QuickLog.test.tsx › "the grade shows on the title row without a prefix"`, `› "a colour grade shows its swatch"`, plus manual: R13's run → names truncate before the grade, chip and delete at 390px.
 
 ## Constraints
 - No schema change. Legacy problems that have both grades stay as they are, and their cards keep showing both.
@@ -54,7 +56,7 @@ On the live Session screen, a climber sees their newest problem right under Add,
 ## Out of scope
 - Editing a problem's name or grade.
 - Moving the add form inline (it stays a dialog).
-- Changing the card subtitle text (`French Grade: … | Color: …`) or the colour-range wording, beyond R5/R7 (count on done cards, `• Completed` removed).
+- Changing the card subtitle text (`French Grade: … | Color: …`) or the colour-range wording, beyond R5/R7/R16 (prefixes and `• Completed` removed, grade moved to the title row).
 - Migrating or cleaning legacy problems that have both grades.
 - Taking back a single attempt after its undo notice is gone.
 - The History / SessionDetail views.

@@ -70,3 +70,31 @@ Rules for splitting:
   - R6: `variant="outlined" color="primary"` for Attempt, `variant="contained" color="success"` for Send. Delete `IconButton` gets `sx={{ color: 'text.secondary' }}`.
   - R7: MUI `Chip size="small" color="success"` with `CheckIcon` / `StarIcon` from `@mui/icons-material` (check the names exist). Keep it on the title row before the delete icon; the title keeps `noWrap` and shrinks.
   - The R8 notice and R9 delete button must stay on done cards.
+
+## T5 — Tonal outlined buttons in the theme
+- covers: [R15]
+- runner: implementer
+- allowed files: `src/theme/theme.ts`, `src/theme/__tests__/theme.test.ts`
+- check: `npx vitest run src/theme/__tests__/theme.test.ts`
+- tests to add: "outlined primary buttons get a tonal fill" (assert the override exists for both modes, e.g. via `createAppTheme(mode).components.MuiButton` variants or by rendering an outlined Button and checking the computed style is not transparent).
+- parallel-safe: yes
+- schema-change: no
+- depends-on: [T4]
+- notes:
+  - Added after the user's second screenshot (`.shots/20261128-055344.png`): dark primary is `#A9B4BC` and MUI's outlined border is 50% alpha, so Attempt and Check-in read as disabled.
+  - Use `components.MuiButton.styleOverrides` or `variants` scoped to `variant: 'outlined', color: 'primary'`: background `alpha(primary.main, ~0.12–0.16)`, hover a bit stronger, `borderColor: primary.main`, `color: text.primary`. Keep the disabled state looking disabled (don't override `.Mui-disabled`).
+  - Don't change the brand colours in `brand.ts`.
+
+## T6 — One-row card header
+- covers: [R5, R7, R16]
+- runner: implementer
+- allowed files: `src/components/QuickLog.tsx`, `src/components/__tests__/QuickLog.test.tsx`, `src/pages/__tests__/Session.test.tsx`
+- check: `npx vitest run src/components/__tests__/QuickLog.test.tsx src/pages/__tests__/Session.test.tsx`
+- tests to add: the R16 test names and "a sent chip shows the attempt count" from `spec.md`. Replace "a done card shows the count in the grade line" and update `Color: …` text assertions (intended behaviour change; say so). Session label assertions match `Sent` by regex if the chip text becomes `Sent · N`.
+- parallel-safe: yes
+- schema-change: no
+- depends-on: [T4]
+- notes:
+  - Swatch: reuse `colorGrades` from `src/utils/grades.ts` (add a small exported lookup there only if needed, with a test in `src/utils/__tests__/` — then add those two files to this task's report as a deviation; prefer an inline `find`). Match the GradePicker swatch look (rounded square, `text.secondary` border), ~14px. Give it `aria-hidden` and keep the range as text.
+  - Row order: name (`noWrap`, flex 1, minWidth 0), grade (flexShrink 0), chip, delete. Remove the second Typography line entirely.
+  - Drop `color="primary"` from Attempt only if T5's override makes it redundant; leaving it is fine.
