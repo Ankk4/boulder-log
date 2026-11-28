@@ -24,7 +24,7 @@ import GradePicker from './GradePicker';
 import InlineNotice from './InlineNotice';
 import type { Notice } from './InlineNotice';
 import { useProblemsAtGrade } from '../db/index';
-import { colorRange } from '../utils/grades';
+import { colorGrades, colorRange } from '../utils/grades';
 import { autoName, gradeLabel, lastUsedGrades, summarizeLastTime } from '../utils/problemDefaults';
 import { AttemptType } from '../types';
 import type { SessionProblem } from '../types';
@@ -140,16 +140,51 @@ const QuickLog = ({
             const done = problem.flash || problem.send;
             return (
               <Paper key={problem.id} sx={{ mb: 2, p: 1.5 }}>
-                <Stack direction="row" sx={{ gap: 1, alignItems: 'baseline' }}>
+                <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
                   <Typography variant="subtitle1" noWrap sx={{ flex: 1, minWidth: 0 }}>
                     {problem.name}
                   </Typography>
+                  {(problem.frenchGrade || problem.colorGrade) && (
+                    <Stack
+                      direction="row"
+                      sx={{ gap: 1, alignItems: 'center', flexShrink: 0, flexWrap: 'nowrap' }}
+                    >
+                      {problem.frenchGrade && (
+                        <Typography variant="body2" color="text.secondary" noWrap>
+                          {problem.frenchGrade}
+                        </Typography>
+                      )}
+                      {problem.colorGrade && (
+                        <Stack direction="row" sx={{ gap: 0.75, alignItems: 'center' }}>
+                          <Box
+                            component="span"
+                            aria-hidden="true"
+                            data-testid={`grade-swatch-${problem.colorGrade}`}
+                            sx={{
+                              width: 14,
+                              height: 14,
+                              flexShrink: 0,
+                              backgroundColor: colorGrades.find(
+                                (c) => c.name === problem.colorGrade,
+                              )?.color,
+                              borderRadius: '3px',
+                              border: 1,
+                              borderColor: 'text.secondary',
+                            }}
+                          />
+                          <Typography variant="body2" color="text.secondary" noWrap>
+                            {colorRange(problem.colorGrade)}
+                          </Typography>
+                        </Stack>
+                      )}
+                    </Stack>
+                  )}
                   {done && (
                     <Chip
                       size="small"
                       color="success"
                       icon={problem.flash ? <StarIcon /> : <CheckIcon />}
-                      label={problem.flash ? 'Flashed' : 'Sent'}
+                      label={problem.flash ? 'Flashed' : `Sent · ${String(attemptCount)}`}
                       sx={{ flexShrink: 0, alignSelf: 'center' }}
                     />
                   )}
@@ -170,13 +205,6 @@ const QuickLog = ({
                     <DeleteIcon />
                   </IconButton>
                 </Stack>
-                <Typography variant="body2" color="text.secondary">
-                  {problem.frenchGrade && `French Grade: ${problem.frenchGrade}`}
-                  {problem.frenchGrade && problem.colorGrade && ' | '}
-                  {problem.colorGrade && `Color: ${colorRange(problem.colorGrade)}`}
-                  {done &&
-                    ` · ${String(attemptCount)} ${attemptCount === 1 ? 'attempt' : 'attempts'}`}
-                </Typography>
                 {!done && (
                   <Stack direction="row" sx={{ gap: 1, mt: 1 }}>
                     <Button

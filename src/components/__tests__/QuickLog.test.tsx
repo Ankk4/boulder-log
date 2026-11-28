@@ -181,7 +181,7 @@ describe('QuickLog rows', () => {
 
   it('rows show the colour range', () => {
     renderLog([makeProblem({ id: 'a', colorGrade: 'Napakka' })]);
-    expect(screen.getByText(/Color: 6a\+-6b\+/)).toBeInTheDocument();
+    expect(screen.getByText('6a+-6b+')).toBeInTheDocument();
     expect(screen.queryByText(/Napakka/)).not.toBeInTheDocument();
   });
 
@@ -223,7 +223,7 @@ describe('QuickLog rows', () => {
     expect(first).toHaveAccessibleName('Attempt, 0 attempts');
   });
 
-  it('a done card shows the count in the grade line', () => {
+  it('a sent chip shows the attempt count', () => {
     renderLog([
       makeProblem({ id: 'a', frenchGrade: '6b', send: true, attempts: [attempt] }),
       makeProblem({
@@ -233,9 +233,28 @@ describe('QuickLog rows', () => {
         attempts: [attempt, { ...attempt, id: 'y' }],
       }),
     ]);
-    expect(screen.getByText(/· 1 attempt$/)).toBeInTheDocument();
-    expect(screen.getByText(/· 2 attempts$/)).toBeInTheDocument();
+    expect(screen.getByText('Sent · 1')).toBeInTheDocument();
+    expect(screen.getByText('Flashed')).toBeInTheDocument();
     expect(screen.queryByText(/Completed/)).not.toBeInTheDocument();
+  });
+
+  it('the grade shows on the title row without a prefix', () => {
+    renderLog([makeProblem({ id: 'a', name: 'Roof', frenchGrade: '6b', send: true })]);
+    const grade = screen.getByText('6b');
+    expect(grade.parentElement?.parentElement).toBe(screen.getByText('Roof').parentElement);
+    expect(screen.queryByText(/French Grade|Color:/)).not.toBeInTheDocument();
+  });
+
+  it('a colour grade shows its swatch', () => {
+    renderLog([makeProblem({ id: 'a', colorGrade: 'Napakka' })]);
+    expect(screen.getByTestId('grade-swatch-Napakka')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('6a+-6b+')).toBeInTheDocument();
+  });
+
+  it('a legacy problem with both grades shows both', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', colorGrade: 'Napakka' })]);
+    expect(screen.getByText('6b')).toBeInTheDocument();
+    expect(screen.getByText('6a+-6b+')).toBeInTheDocument();
   });
 
   it('attempt is outlined and send is filled', () => {
@@ -252,7 +271,7 @@ describe('QuickLog rows', () => {
 
   it('a sent problem shows Sent and no buttons', () => {
     renderLog([makeProblem({ id: 'a', frenchGrade: '6b', send: true })]);
-    expect(screen.getByText('Sent')).toBeInTheDocument();
+    expect(screen.getByText(/^Sent/)).toBeInTheDocument();
     expect(screen.queryByTestId('attempt-button')).not.toBeInTheDocument();
     expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
   });
@@ -260,7 +279,7 @@ describe('QuickLog rows', () => {
   it('a flashed problem shows Flashed', () => {
     renderLog([makeProblem({ id: 'a', frenchGrade: '6b', flash: true })]);
     expect(screen.getByText('Flashed')).toBeInTheDocument();
-    expect(screen.queryByText('Sent')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Sent/)).not.toBeInTheDocument();
     expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
   });
 
@@ -275,7 +294,7 @@ describe('QuickLog rows', () => {
     const { rerender } = render(<QuickLog {...props} problems={[p]} />);
     expect(screen.getByTestId('send-button')).toBeInTheDocument();
     rerender(<QuickLog {...props} problems={[{ ...p, send: true }]} />);
-    expect(screen.getByText('Sent')).toBeInTheDocument();
+    expect(screen.getByText(/^Sent/)).toBeInTheDocument();
     expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
   });
 
