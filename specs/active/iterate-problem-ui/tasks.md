@@ -54,3 +54,19 @@ Rules for splitting:
   - R12: on error call `showSaveError({ kind: 'add' })`.
   - The Session test `mockDb` lacks any `bulk*` methods you choose to use; add them to the mock with typed `vi.fn<typeof db.attempts.bulkAdd>()` like the others.
   - Don't add a db-layer method in `src/db/database.ts` (no tests exist there and Dexie is mocked).
+
+## T4 — Button and label polish (revised R5, R6, R7)
+- covers: [R5, R6, R7, R14]
+- runner: implementer
+- allowed files: `src/components/QuickLog.tsx`, `src/components/__tests__/QuickLog.test.tsx`, `src/pages/__tests__/Session.test.tsx`
+- check: `npx vitest run src/components/__tests__/QuickLog.test.tsx src/pages/__tests__/Session.test.tsx`
+- tests to add: the revised R5–R7 test names from `spec.md`. Replace "shows the attempt count by the title" with the two R5 tests (intended behaviour change; say so). Update the Session `it.each` label assertion from `Sent ✓` to `Sent`.
+- parallel-safe: no
+- schema-change: no
+- depends-on: [T3]
+- notes:
+  - Added after the user reviewed T2 in the app (screenshot `.shots/20261128-054108.png`): the grey outlined Attempt looked disabled and the count by the title floated.
+  - R5 badge: a small pill at the right end of the Attempt button (e.g. a `Box` or MUI `Chip size="small"` as `endIcon`), not MUI `Badge` overlapping the corner. Give it an accessible name so the button reads e.g. `Attempt, 5 attempts` (use `aria-label` on the button); keep `data-testid="attempt-button"`.
+  - R6: `variant="outlined" color="primary"` for Attempt, `variant="contained" color="success"` for Send. Delete `IconButton` gets `sx={{ color: 'text.secondary' }}`.
+  - R7: MUI `Chip size="small" color="success"` with `CheckIcon` / `StarIcon` from `@mui/icons-material` (check the names exist). Keep it on the title row before the delete icon; the title keeps `noWrap` and shrinks.
+  - The R8 notice and R9 delete button must stay on done cards.
