@@ -11,7 +11,7 @@ import type { Session, SessionProblem, PreSessionData, PostSessionReview } from 
 import { AttemptType } from '../types';
 import { db, useCurrentSession, useLatestEndedSession } from '../db';
 import { requestPersistentStorage } from '../utils/storage';
-import { removeProblem, replaceProblem } from '../utils/undo';
+import { insertProblem, removeProblem, replaceProblem } from '../utils/undo';
 import { newId } from '../utils/id';
 import { removeGoalAt } from '../utils/sessions';
 import {
@@ -337,6 +337,44 @@ const SessionPage = () => {
     }
   };
 
+  const handleDeleteProblem = async (problemId: string) => {
+    if (!currentSession) {
+      console.error('No active session found');
+      return;
+    }
+    const index = currentSession.problems.findIndex((p) => p.id === problemId);
+    const problem = currentSession.problems[index];
+    if (!problem) return;
+    const sessionId = currentSession.id;
+
+    try {
+      const attempts = await db.attempts.where('problemId').equals(problemId).toArray();
+      for (const attempt of attempts) {
+        await db.attempts.delete(attempt.id);
+      }
+      await db.problems.delete(problemId);
+      await db.sessions.put({
+        ...currentSession,
+        problems: removeProblem(currentSession.problems, problemId),
+      });
+      showFeedback({ kind: 'add' }, 'Problem deleted', 'info', async () => {
+        await db.problems.add(problem);
+        for (const attempt of attempts) {
+          await db.attempts.add(attempt);
+        }
+        const current = await db.sessions.get(sessionId);
+        if (current) {
+          await db.sessions.update(sessionId, {
+            problems: insertProblem(current.problems, problem, index),
+          });
+        }
+      });
+    } catch (error) {
+      console.error('Error deleting problem:', error);
+      showSaveError({ kind: 'add' });
+    }
+  };
+
   return (
     <>
       {currentSession === undefined ? null : currentSession === null ? (
@@ -418,6 +456,9 @@ const SessionPage = () => {
                   }}
                   onAddAttempt={(problemId, type) => {
                     void handleAddAttempt(problemId, type);
+                  }}
+                  onDeleteProblem={(problemId) => {
+                    void handleDeleteProblem(problemId);
                   }}
                   problemNotice={problemNotice}
                   addNotice={addNotice}

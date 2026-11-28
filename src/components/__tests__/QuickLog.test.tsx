@@ -31,6 +31,7 @@ const renderLog = (problems: SessionProblem[] = [], onAddProblem = vi.fn()) => {
       problems={problems}
       onAddProblem={onAddProblem}
       onAddAttempt={vi.fn()}
+      onDeleteProblem={vi.fn()}
     />,
   );
   return onAddProblem;
@@ -44,6 +45,7 @@ const renderWithAttemptSpy = (problems: SessionProblem[]) => {
       problems={problems}
       onAddProblem={vi.fn()}
       onAddAttempt={onAddAttempt}
+      onDeleteProblem={vi.fn()}
     />,
   );
   return onAddAttempt;
@@ -248,7 +250,12 @@ describe('QuickLog rows', () => {
 
   it('sending swaps the buttons for the label', () => {
     const p = makeProblem({ id: 'a', frenchGrade: '6b' });
-    const props = { sessionId: 's1', onAddProblem: vi.fn(), onAddAttempt: vi.fn() };
+    const props = {
+      sessionId: 's1',
+      onAddProblem: vi.fn(),
+      onAddAttempt: vi.fn(),
+      onDeleteProblem: vi.fn(),
+    };
     const { rerender } = render(<QuickLog {...props} problems={[p]} />);
     expect(screen.getByTestId('send-button')).toBeInTheDocument();
     rerender(<QuickLog {...props} problems={[{ ...p, send: true }]} />);
@@ -263,6 +270,7 @@ describe('QuickLog rows', () => {
         problems={[makeProblem({ id: 'a', send: true, frenchGrade: '6b' })]}
         onAddProblem={vi.fn()}
         onAddAttempt={vi.fn()}
+        onDeleteProblem={vi.fn()}
         problemNotice={{ problemId: 'a', message: 'Send logged', severity: 'info' }}
       />,
     );
@@ -279,13 +287,34 @@ describe('QuickLog rows', () => {
   });
 
   it('a problem added later renders first', () => {
-    const props = { sessionId: 's1', onAddProblem: vi.fn(), onAddAttempt: vi.fn() };
+    const props = {
+      sessionId: 's1',
+      onAddProblem: vi.fn(),
+      onAddAttempt: vi.fn(),
+      onDeleteProblem: vi.fn(),
+    };
     const a = makeProblem({ id: 'a', name: 'Old', createdAt: '2025-01-02T10:00:00.000Z' });
     const b = makeProblem({ id: 'b', name: 'New', createdAt: '2025-01-02T12:00:00.000Z' });
     const { rerender } = render(<QuickLog {...props} problems={[a]} />);
     rerender(<QuickLog {...props} problems={[a, b]} />);
     const names = screen.getAllByText(/^(Old|New)$/).map((n) => n.textContent);
     expect(names).toEqual(['New', 'Old']);
+  });
+
+  it('delete calls onDeleteProblem without a dialog', () => {
+    const onDeleteProblem = vi.fn();
+    render(
+      <QuickLog
+        sessionId="s1"
+        problems={[makeProblem({ id: 'a', name: 'Crimpy', send: true })]}
+        onAddProblem={vi.fn()}
+        onAddAttempt={vi.fn()}
+        onDeleteProblem={onDeleteProblem}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Crimpy' }));
+    expect(onDeleteProblem).toHaveBeenCalledWith('a');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('no one-tap add button', () => {

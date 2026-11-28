@@ -11,8 +11,9 @@ import {
   Typography,
   List,
   Paper,
+  IconButton,
 } from '@mui/material';
-import { Add as AddIcon } from '@mui/icons-material';
+import { Add as AddIcon, DeleteOutlined as DeleteIcon } from '@mui/icons-material';
 import GradePicker from './GradePicker';
 import InlineNotice from './InlineNotice';
 import type { Notice } from './InlineNotice';
@@ -28,6 +29,7 @@ interface QuickLogProps {
   problems: SessionProblem[];
   onAddProblem: (problem: Omit<SessionProblem, 'id' | 'attempts'>) => void;
   onAddAttempt: (problemId: string, type: AttemptType) => void;
+  onDeleteProblem: (problemId: string) => void;
   problemNotice?: Notice & { problemId: string };
   addNotice?: Notice;
 }
@@ -37,6 +39,7 @@ const QuickLog = ({
   problems,
   onAddProblem,
   onAddAttempt,
+  onDeleteProblem,
   problemNotice,
   addNotice,
 }: QuickLogProps) => {
@@ -147,6 +150,15 @@ const QuickLog = ({
                       {problem.flash ? 'Flashed' : 'Sent ✓'}
                     </Typography>
                   )}
+                  <IconButton
+                    aria-label={`Delete ${problem.name}`}
+                    onClick={() => {
+                      onDeleteProblem(problem.id);
+                    }}
+                    sx={{ width: 48, height: 48, flexShrink: 0, alignSelf: 'center', my: -1 }}
+                  >
+                    <DeleteIcon />
+                  </IconButton>
                 </Stack>
                 <Typography variant="body2" color="text.secondary">
                   {problem.frenchGrade && `French Grade: ${problem.frenchGrade}`}
