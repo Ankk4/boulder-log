@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { createTheme } from '@mui/material';
 import QuickLog from '../QuickLog';
 import type { SessionProblem } from '../../types';
 import { AttemptType } from '../../types';
@@ -243,6 +244,22 @@ describe('QuickLog rows', () => {
     const grade = screen.getByText('6b');
     expect(grade.parentElement?.parentElement).toBe(screen.getByText('Roof').parentElement);
     expect(screen.queryByText(/French Grade|Color:/)).not.toBeInTheDocument();
+  });
+
+  it('the flashed star uses the secondary colour', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', flash: true })]);
+    const icon = screen.getByText('Flashed').parentElement?.querySelector('.MuiChip-icon');
+    expect(icon).not.toBeNull();
+    expect(icon).toHaveStyle({ color: createTheme().palette.secondary.main });
+  });
+
+  it('the grade follows the name and the chip sits with delete', () => {
+    renderLog([makeProblem({ id: 'a', name: 'Roof', frenchGrade: '6b', send: true })]);
+    const left = screen.getByText('Roof').parentElement;
+    expect(screen.getByText('6b').parentElement?.parentElement).toBe(left);
+    const right = screen.getByText(/^Sent/).closest('.MuiChip-root')?.parentElement;
+    expect(screen.getByRole('button', { name: 'Delete Roof' }).parentElement).toBe(right);
+    expect(right).not.toBe(left);
   });
 
   it('a colour grade shows its swatch', () => {
