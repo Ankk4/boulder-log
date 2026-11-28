@@ -253,10 +253,13 @@ describe('QuickLog rows', () => {
     expect(icon).toHaveStyle({ color: createTheme().palette.secondary.main });
   });
 
-  it('the grade follows the name and the chip sits with delete', () => {
+  it('the grade comes before the name and the chip sits with delete', () => {
     renderLog([makeProblem({ id: 'a', name: 'Roof', frenchGrade: '6b', send: true })]);
-    const left = screen.getByText('Roof').parentElement;
-    expect(screen.getByText('6b').parentElement?.parentElement).toBe(left);
+    const name = screen.getByText('Roof');
+    const left = name.parentElement;
+    const grade = screen.getByText('6b').parentElement;
+    expect(grade?.parentElement).toBe(left);
+    expect(grade?.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const right = screen.getByText(/^Sent/).closest('.MuiChip-root')?.parentElement;
     expect(screen.getByRole('button', { name: 'Delete Roof' }).parentElement).toBe(right);
     expect(right).not.toBe(left);
@@ -351,6 +354,30 @@ describe('QuickLog rows', () => {
     rerender(<QuickLog {...props} problems={[a, b]} />);
     const names = screen.getAllByText(/^(Old|New)$/).map((n) => n.textContent);
     expect(names).toEqual(['New', 'Old']);
+  });
+
+  it('completed problems go below active ones', () => {
+    renderLog([
+      makeProblem({ id: 'a', name: 'DoneNew', send: true, createdAt: '2025-01-02T12:00:00.000Z' }),
+      makeProblem({ id: 'b', name: 'ActiveOld', createdAt: '2025-01-02T10:00:00.000Z' }),
+      makeProblem({
+        id: 'c',
+        name: 'FlashNew',
+        flash: true,
+        createdAt: '2025-01-02T13:00:00.000Z',
+      }),
+    ]);
+    const names = screen.getAllByText(/^(DoneNew|ActiveOld|FlashNew)$/).map((n) => n.textContent);
+    expect(names).toEqual(['ActiveOld', 'FlashNew', 'DoneNew']);
+  });
+
+  it('completed problems keep added order among themselves', () => {
+    renderLog([
+      makeProblem({ id: 'a', name: 'First', send: true, createdAt: '2025-01-02T10:00:00.000Z' }),
+      makeProblem({ id: 'b', name: 'Second', flash: true, createdAt: '2025-01-02T12:00:00.000Z' }),
+    ]);
+    const names = screen.getAllByText(/^(First|Second)$/).map((n) => n.textContent);
+    expect(names).toEqual(['Second', 'First']);
   });
 
   it('delete calls onDeleteProblem without a dialog', () => {

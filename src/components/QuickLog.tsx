@@ -134,7 +134,11 @@ const QuickLog = ({
 
       <List>
         {[...problems]
-          .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
+          .sort(
+            (x, y) =>
+              Number(x.flash || x.send) - Number(y.flash || y.send) ||
+              y.createdAt.localeCompare(x.createdAt),
+          )
           .map((problem) => {
             const attemptCount = problem.attempts.length;
             const done = problem.flash || problem.send;
@@ -145,9 +149,6 @@ const QuickLog = ({
                     direction="row"
                     sx={{ gap: 1, alignItems: 'center', flex: 1, minWidth: 0 }}
                   >
-                    <Typography variant="subtitle1" noWrap sx={{ minWidth: 0 }}>
-                      {problem.name}
-                    </Typography>
                     {(problem.frenchGrade || problem.colorGrade) && (
                       <Stack
                         direction="row"
@@ -183,6 +184,9 @@ const QuickLog = ({
                         )}
                       </Stack>
                     )}
+                    <Typography variant="subtitle1" noWrap sx={{ minWidth: 0 }}>
+                      {problem.name}
+                    </Typography>
                   </Stack>
                   <Stack direction="row" sx={{ gap: 1, alignItems: 'center', flexShrink: 0 }}>
                     {done && (
