@@ -50,5 +50,20 @@ The main session (Opus) plans; Sonnet subagents in `.claude/agents/` execute. Ru
 - `implementer` does one task and never commits. `reviewer` is read-only and returns PASS/FAIL. `researcher` writes only to `research/`.
 - `research/` is a separate **private** repo, gitignored here. This repo is public: link research notes by path, never paste competitor detail into specs, commits or PRs.
 - `/run-spec <feature> --draft-pr` pushes the branch and opens a draft PR via `.claude/hooks/lib/open-pr.mjs`, only when every task passed. Without the flag nothing is pushed. In claude-box without a GitHub token (the normal case) it only runs the checks and leaves the PR text for the user, who pushes from the host (Alt-u).
-- In claude-box, `research/` shows up empty and read-only unless the box was started with `--with-private`. `/research` needs that flag.
+- In claude-box, `research/` shows up empty and read-only unless the box was started with `--with-private`.
+
+### Which box does what
+
+The user runs up to three claude-box agents, all in the main checkout (worktrees don't get `research/`), one herdr tab each. They don't talk to each other: the planner's spec on disk is the handoff, and the user approves it before `/run-spec`.
+
+| Role | Command | Runs | Never |
+| --- | --- | --- | --- |
+| research | `claude-box --web --with-private` | `/research` | specs or app code |
+| planner | `claude-box --with-private` | `/spec` | app code, `/run-spec` |
+| builder | `claude-box` | `/run-spec`, fixes | reads `research/` |
+
+- Your box: `$CLAUDE_BOX_MODE` is `web` for research; an empty `research/` means you're the builder.
+- If the user asks for something that belongs to another role, say which tab and command to use instead of working around it. Example: `/spec` with an empty `research/` → "run this in the planner (`claude-box --with-private`)".
+- Run one `/run-spec` at a time in the main checkout: it switches the branch for every tab there. A second feature in parallel goes in a worktree (Alt-p, Ctrl-w), from a committed spec.
+- Start feature branches from the merged state: `git fetch origin master:master` first.
 - Agent hooks: `scope-guard.mjs` limits what each agent may write, `block-inplace-edit.mjs` stops the implementer editing with `sed -i`/`perl -i`, and `log-agents.mjs` plus the verify gate log to `.claude/logs/agents.jsonl`. Batching, worktrees and the verify gate are in `/run-spec`.
