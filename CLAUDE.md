@@ -1,6 +1,6 @@
 # boulder-log
 
-React 18 + TypeScript + Vite SPA, Dexie (IndexedDB) storage, deployed to GitHub Pages under `/boulder-log/`.
+React 19 + MUI 9 + TypeScript 6 + Vite SPA, Dexie (IndexedDB) storage, deployed to GitHub Pages under `/boulder-log/`.
 
 ## Verification (definition of done)
 
