@@ -1,4 +1,4 @@
-import { Box, Button, Collapse, Fade, Typography, useMediaQuery } from '@mui/material';
+import { Box, Button, Collapse, Fade, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { CheckCircleOutlined as CheckIcon, ErrorOutlined as ErrorIcon } from '@mui/icons-material';
 
@@ -11,13 +11,11 @@ export interface Notice {
 const ENTER_MS = 150;
 
 export default function InlineNotice({ message, severity, onUndo }: Notice) {
-  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const timeout = reduceMotion ? 0 : ENTER_MS;
   const isError = severity === 'error';
   const Icon = isError ? ErrorIcon : CheckIcon;
   return (
-    <Collapse in appear timeout={timeout}>
-      <Fade in appear timeout={timeout}>
+    <Collapse in appear timeout={ENTER_MS}>
+      <Fade in appear timeout={ENTER_MS}>
         <Box sx={{ pt: 1.5 }}>
           <Box
             role={isError ? 'alert' : 'status'}
