@@ -10,8 +10,11 @@ export interface Notice {
   open?: boolean;
   /** Called once the notice has finished leaving. */
   onExited?: () => void;
-  /** When set, the left border drains over the window instead of being static. */
-  drain?: { durationMs: number; paused: boolean };
+  /**
+   * When set, the left border drains over the window instead of being static.
+   * A new `key` restarts the drain from full.
+   */
+  drain?: { key: string; durationMs: number; paused: boolean };
   /** Reports focus within or pointer over the notice. */
   onHoldChange?: (held: boolean) => void;
 }
@@ -80,6 +83,7 @@ export default function InlineNotice({
           >
             {drain ? (
               <Box
+                key={drain.key}
                 className="notice-drain"
                 data-testid="notice-drain"
                 aria-hidden

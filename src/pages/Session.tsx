@@ -128,7 +128,7 @@ const SessionPage = () => {
             onExited: () => {
               setFeedback((current) => (current?.leaving ? null : current));
             },
-            drain: { durationMs: UNDO_WINDOW_MS, paused: heldKey === key },
+            drain: { key, durationMs: UNDO_WINDOW_MS, paused: heldKey === key },
             onHoldChange: (held: boolean) => {
               setHeldKey(held ? key : null);
               if (held) pause();

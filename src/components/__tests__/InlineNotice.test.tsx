@@ -37,15 +37,50 @@ describe('InlineNotice', () => {
 
   it('drain runs for the window and pauses', () => {
     const { rerender } = render(
-      <InlineNotice message="m" severity="info" drain={{ durationMs: 5000, paused: false }} />,
+      <InlineNotice
+        message="m"
+        severity="info"
+        drain={{ key: 'a', durationMs: 5000, paused: false }}
+      />,
     );
     const drain = screen.getByTestId('notice-drain');
     expect(drain.style.animationDuration).toBe('5000ms');
     expect(drain.style.animationPlayState).toBe('running');
     rerender(
-      <InlineNotice message="m" severity="info" drain={{ durationMs: 5000, paused: true }} />,
+      <InlineNotice
+        message="m"
+        severity="info"
+        drain={{ key: 'a', durationMs: 5000, paused: true }}
+      />,
     );
     expect(screen.getByTestId('notice-drain').style.animationPlayState).toBe('paused');
+  });
+
+  it('a new drain key restarts the drain', () => {
+    const { rerender } = render(
+      <InlineNotice
+        message="m"
+        severity="info"
+        drain={{ key: 'a', durationMs: 5000, paused: false }}
+      />,
+    );
+    const first = screen.getByTestId('notice-drain');
+    rerender(
+      <InlineNotice
+        message="m"
+        severity="info"
+        drain={{ key: 'a', durationMs: 5000, paused: false }}
+      />,
+    );
+    expect(screen.getByTestId('notice-drain')).toBe(first);
+    rerender(
+      <InlineNotice
+        message="m"
+        severity="info"
+        drain={{ key: 'b', durationMs: 5000, paused: false }}
+      />,
+    );
+    expect(screen.getByTestId('notice-drain')).not.toBe(first);
   });
 
   it('has no drain element without a drain', () => {
