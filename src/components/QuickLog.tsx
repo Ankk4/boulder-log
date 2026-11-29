@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Box,
   Button,
@@ -10,9 +10,12 @@ import {
   Stack,
   Typography,
   List,
+  ListItem,
   Paper,
   IconButton,
   Chip,
+  Fade,
+  alpha,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -20,6 +23,7 @@ import {
   DeleteOutlined as DeleteIcon,
   Star as StarIcon,
 } from '@mui/icons-material';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import GradePicker from './GradePicker';
 import InlineNotice from './InlineNotice';
 import type { Notice } from './InlineNotice';
@@ -28,6 +32,7 @@ import { colorGrades, colorRange } from '../utils/grades';
 import { autoName, gradeLabel, lastUsedGrades, summarizeLastTime } from '../utils/problemDefaults';
 import { AttemptType } from '../types';
 import type { SessionProblem } from '../types';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { LIMITS, sanitizeGrade, sanitizeProblemName } from '../utils/validation';
 
 interface QuickLogProps {
@@ -38,6 +43,7 @@ interface QuickLogProps {
   onDeleteProblem: (problemId: string) => void;
   problemNotice?: Notice & { problemId: string };
   addNotice?: Notice;
+  deletedNotice?: Notice & { problem: SessionProblem };
 }
 
 const QuickLog = ({
@@ -48,11 +54,21 @@ const QuickLog = ({
   onDeleteProblem,
   problemNotice,
   addNotice,
+  deletedNotice,
 }: QuickLogProps) => {
   const [isAddingProblem, setIsAddingProblem] = useState(false);
   const [newProblemName, setNewProblemName] = useState('');
   const [newFrenchGrade, setNewFrenchGrade] = useState('');
   const [newColorGrade, setNewColorGrade] = useState('');
+
+  const { reduce } = useReducedMotion();
+  // The in-app setting decides, not the library's own OS check.
+  const [listRef, setListAnimated] = useAutoAnimate<HTMLUListElement>({
+    disrespectUserMotionPreference: true,
+  });
+  useEffect(() => {
+    setListAnimated(!reduce);
+  }, [reduce, setListAnimated]);
 
   const label = gradeLabel({ frenchGrade: newFrenchGrade, colorGrade: newColorGrade });
   const history = useProblemsAtGrade(label);
@@ -67,6 +83,12 @@ const QuickLog = ({
   };
 
   const last = lastUsedGrades(problems);
+
+  // After undo the live list holds the id again, so the snapshot is skipped.
+  const snapshotNotice =
+    deletedNotice && !problems.some((p) => p.id === deletedNotice.problem.id)
+      ? deletedNotice
+      : undefined;
 
   const handleAddProblem = () => {
     const frenchGrade = sanitizeGrade(newFrenchGrade);
@@ -132,18 +154,36 @@ const QuickLog = ({
         </Box>
       )}
 
-      <List>
-        {[...problems]
+      <List ref={listRef}>
+        {[...problems, ...(snapshotNotice ? [snapshotNotice.problem] : [])]
           .sort(
             (x, y) =>
               Number(x.flash || x.send) - Number(y.flash || y.send) ||
               y.createdAt.localeCompare(x.createdAt),
           )
           .map((problem) => {
+            if (snapshotNotice && problem.id === snapshotNotice.problem.id) {
+              const { problem: _snapshot, ...notice } = snapshotNotice;
+              return (
+                <ListItem key={problem.id} disablePadding sx={{ display: 'block', mb: 2 }}>
+                  <InlineNotice {...notice} />
+                </ListItem>
+              );
+            }
             const attemptCount = problem.attempts.length;
             const done = problem.flash || problem.send;
             return (
-              <Paper key={problem.id} sx={{ mb: 2, p: 1.5 }}>
+              <Paper
+                key={problem.id}
+                sx={(theme) => ({
+                  mb: 2,
+                  p: 1.5,
+                  transition: reduce ? undefined : 'background-color 200ms ease',
+                  ...(done && {
+                    backgroundColor: alpha(theme.palette.success.main, 0.12),
+                  }),
+                })}
+              >
                 <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
                   <Stack
                     direction="row"
@@ -190,13 +230,15 @@ const QuickLog = ({
                   </Stack>
                   <Stack direction="row" sx={{ gap: 1, alignItems: 'center', flexShrink: 0 }}>
                     {done && (
-                      <Chip
-                        size="small"
-                        color="success"
-                        icon={problem.flash ? <StarIcon /> : <CheckIcon />}
-                        label={problem.flash ? 'Flashed' : `Sent · ${String(attemptCount)}`}
-                        sx={{ flexShrink: 0, '& .MuiChip-icon': { color: 'secondary.main' } }}
-                      />
+                      <Fade in appear>
+                        <Chip
+                          size="small"
+                          color="success"
+                          icon={problem.flash ? <StarIcon /> : <CheckIcon />}
+                          label={problem.flash ? 'Flashed' : `Sent · ${String(attemptCount)}`}
+                          sx={{ flexShrink: 0, '& .MuiChip-icon': { color: 'secondary.main' } }}
+                        />
+                      </Fade>
                     )}
                     <IconButton
                       aria-label={`Delete ${problem.name}`}
@@ -224,8 +266,19 @@ const QuickLog = ({
                       endIcon={
                         <Box
                           component="span"
+                          key={attemptCount}
                           data-testid="attempt-count"
                           sx={{
+                            display: 'inline-block',
+                            ...(!reduce &&
+                              attemptCount > 0 && {
+                                animation: 'attempt-bump 150ms ease-out',
+                                '@keyframes attempt-bump': {
+                                  '0%': { transform: 'scale(1)' },
+                                  '50%': { transform: 'scale(1.2)' },
+                                  '100%': { transform: 'scale(1)' },
+                                },
+                              }),
                             bgcolor: 'primary.main',
                             color: 'primary.contrastText',
                             borderRadius: 4,

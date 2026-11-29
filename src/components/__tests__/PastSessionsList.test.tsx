@@ -2,9 +2,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import PastSessionsList from '../PastSessionsList';
+import { AppThemeProvider } from '../../theme/AppThemeProvider';
 import type { db } from '../../db';
 import type { Session } from '../../types';
-const { orderBy } = vi.hoisted(() => ({ orderBy: vi.fn<typeof db.sessions.orderBy>() }));
+const { orderBy, setListAnimated } = vi.hoisted(() => ({
+  orderBy: vi.fn<typeof db.sessions.orderBy>(),
+  setListAnimated: vi.fn<(enabled: boolean) => void>(),
+}));
+
+vi.mock('@formkit/auto-animate/react', () => ({
+  useAutoAnimate: () => [() => undefined, setListAnimated],
+}));
 
 vi.mock('../../db', () => ({
   db: {
@@ -143,5 +151,38 @@ describe('PastSessionsList', () => {
     });
     expect(screen.queryByText(/problems/)).toBeNull();
     errorSpy.mockRestore();
+  });
+  it('list animation off under reduce', async () => {
+    localStorage.setItem('matside.reduceMotion', 'on');
+    mockSessions([makeSession({ endTime: '2024-01-01T11:00:00.000Z' })]);
+    render(
+      <AppThemeProvider>
+        <MemoryRouter>
+          <PastSessionsList />
+        </MemoryRouter>
+      </AppThemeProvider>,
+    );
+    await waitFor(() => {
+      expect(setListAnimated).toHaveBeenCalledWith(false);
+    });
+    expect(setListAnimated).not.toHaveBeenCalledWith(true);
+    localStorage.removeItem('matside.reduceMotion');
+  });
+
+  it('list animation on when motion is allowed', async () => {
+    localStorage.setItem('matside.reduceMotion', 'off');
+    mockSessions([makeSession({ endTime: '2024-01-01T11:00:00.000Z' })]);
+    render(
+      <AppThemeProvider>
+        <MemoryRouter>
+          <PastSessionsList />
+        </MemoryRouter>
+      </AppThemeProvider>,
+    );
+    await waitFor(() => {
+      expect(setListAnimated).toHaveBeenCalledWith(true);
+    });
+    expect(setListAnimated).not.toHaveBeenCalledWith(false);
+    localStorage.removeItem('matside.reduceMotion');
   });
 });

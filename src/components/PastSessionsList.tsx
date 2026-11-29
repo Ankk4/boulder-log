@@ -16,10 +16,12 @@ import {
   Stack,
 } from '@mui/material';
 import { Delete as DeleteIcon } from '@mui/icons-material';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { db } from '../db';
 import type { Session } from '../types';
 import { sessionStats } from '../utils/sessions';
 import { useAppNavigate } from '../hooks/useAppNavigate';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 
 const formatDuration = (minutes: number) => {
   if (minutes < 60) return `${String(minutes)} minutes`;
@@ -45,6 +47,15 @@ const PastSessionsList = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [sessionToDelete, setSessionToDelete] = useState<Session | null>(null);
+  const { reduce } = useReducedMotion();
+  // The in-app setting decides, not the library's own OS check.
+  const [listRef, setListAnimated] = useAutoAnimate<HTMLUListElement>({
+    disrespectUserMotionPreference: true,
+  });
+
+  useEffect(() => {
+    setListAnimated(!reduce);
+  }, [reduce, setListAnimated]);
 
   useEffect(() => {
     const loadSessions = async () => {
@@ -82,7 +93,7 @@ const PastSessionsList = () => {
         {sessions.length === 0 ? (
           <Typography color="text.secondary">No past sessions yet.</Typography>
         ) : (
-          <List>
+          <List ref={listRef}>
             {sessions.map((session) => (
               <ListItem
                 key={session.id}

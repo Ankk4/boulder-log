@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { FiberManualRecord } from '@mui/icons-material';
 import { useLocation } from 'react-router';
 import { useCurrentSession } from '../db/index';
 import { useAppNavigate } from '../hooks/useAppNavigate';
+import { useCountHighlight } from '../hooks/useCountHighlight';
 import { formatElapsed, sessionStats } from '../utils/sessions';
 
 const ActiveSessionBar = () => {
@@ -23,16 +24,31 @@ const ActiveSessionBar = () => {
     };
   }, [active]);
 
-  if (!session) return null;
+  const stats = session ? sessionStats(session) : null;
+  const highlighted = useCountHighlight(
+    stats
+      ? {
+          problems: stats.problems,
+          sends: stats.sends,
+          attempts: stats.attempts,
+          flashes: stats.flashes,
+        }
+      : {},
+    session?.id,
+  );
 
-  const stats = sessionStats(session);
+  if (!session || !stats) return null;
+
   const onSessionPage = location.pathname === '/session';
   const count = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
-  const parts = [count(stats.problems, 'problem', 'problems'), count(stats.sends, 'send', 'sends')];
+  const parts = [
+    { key: 'problems', text: count(stats.problems, 'problem', 'problems') },
+    { key: 'sends', text: count(stats.sends, 'send', 'sends') },
+  ];
   if (onSessionPage) {
     parts.push(
-      count(stats.attempts, 'attempt', 'attempts'),
-      count(stats.flashes, 'flash', 'flashes'),
+      { key: 'attempts', text: count(stats.attempts, 'attempt', 'attempts') },
+      { key: 'flashes', text: count(stats.flashes, 'flash', 'flashes') },
     );
   }
 
@@ -74,7 +90,25 @@ const ActiveSessionBar = () => {
           {formatElapsed(now - new Date(session.startTime).getTime())}
         </Typography>
         <Typography variant="body2" component="span">
-          {parts.join(' · ')}
+          {parts.map((part, i) => (
+            <Fragment key={part.key}>
+              {i > 0 && ' · '}
+              <Box
+                component="span"
+                data-highlight={highlighted.has(part.key) ? 'true' : 'false'}
+                sx={{
+                  borderRadius: 0.5,
+                  transition: 'background-color 200ms',
+                  '&[data-highlight="true"]': {
+                    bgcolor: 'primary.light',
+                    color: 'primary.contrastText',
+                  },
+                }}
+              >
+                {part.text}
+              </Box>
+            </Fragment>
+          ))}
         </Typography>
       </ButtonBase>
     </Box>

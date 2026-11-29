@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import Session from '../Session';
 import { Session as SessionType, SessionProblem, AttemptType } from '../../types';
 import { useCurrentSession, useLatestEndedSession, useProblemsAtGrade } from '../../db/index';
@@ -747,21 +747,121 @@ describe('Session Page', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('inline undo does not time out', async () => {
-      setupAttempt();
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      try {
+    describe('undo window', () => {
+      const advance = (ms: number) => {
+        act(() => {
+          vi.advanceTimersByTime(ms);
+        });
+      };
+
+      beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('undo notice is gone after 5 s', async () => {
+        setupAttempt();
         render(ui());
         fireEvent.click(screen.getByTestId('attempt-button'));
         expect(await screen.findByText('Attempt logged')).toBeInTheDocument();
-        act(() => {
-          vi.advanceTimersByTime(60_000);
+        advance(5000);
+        advance(1000);
+        expect(screen.queryByText('Attempt logged')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+        expect(mockDb.attempts.delete).not.toHaveBeenCalled();
+      });
+
+      it('a new log restarts the window', async () => {
+        setupAttempt();
+        render(ui());
+        fireEvent.click(screen.getByTestId('attempt-button'));
+        expect(await screen.findByText('Attempt logged')).toBeInTheDocument();
+        advance(4000);
+        fireEvent.click(screen.getByTestId('attempt-button'));
+        await act(async () => {
+          await Promise.resolve();
         });
+        advance(4000);
         expect(screen.getByText('Attempt logged')).toBeInTheDocument();
+        advance(1000);
+        advance(1000);
+        expect(screen.queryByText('Attempt logged')).not.toBeInTheDocument();
+      });
+
+      it('undo before expiry still reverts', async () => {
+        setupAttempt();
+        render(ui());
+        fireEvent.click(screen.getByTestId('send-button'));
+        advance(3000);
+        fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+        await waitFor(() => {
+          expect(mockDb.attempts.delete).toHaveBeenCalled();
+        });
+        expect(mockDb.problems.put).toHaveBeenLastCalledWith(prev);
+      });
+
+      it('save error notice does not expire', async () => {
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        setupAttempt();
+        mockDb.attempts.add.mockRejectedValue(new Error('boom'));
+        render(ui());
+        fireEvent.click(screen.getByTestId('attempt-button'));
+        expect(await screen.findByText("Couldn't save. Try again.")).toBeInTheDocument();
+        advance(60_000);
+        expect(screen.getByText("Couldn't save. Try again.")).toBeInTheDocument();
+        errorSpy.mockRestore();
+      });
+
+      it('session ended notice does not expire', async () => {
+        vi.mocked(useCurrentSession).mockReturnValue(mockSession);
+        mockDb.sessions.put.mockResolvedValue('1');
+        mockDb.sessions.add.mockResolvedValue('2');
+        const view = render(ui());
+        finish();
+        fireEvent.click(screen.getByRole('button', { name: 'Save & end' }));
+        expect(await screen.findByText('Session ended')).toBeInTheDocument();
+        vi.mocked(useCurrentSession).mockReturnValue(null);
+        view.rerender(ui());
+        advance(60_000);
+        expect(screen.getByText('Session ended')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
-      } finally {
-        vi.useRealTimers();
-      }
+      });
+
+      it('focus on Undo pauses the window', async () => {
+        setupAttempt();
+        render(ui());
+        fireEvent.click(screen.getByTestId('attempt-button'));
+        const undo = await screen.findByRole('button', { name: 'Undo' });
+        advance(3000);
+        fireEvent.focus(undo);
+        advance(60_000);
+        expect(screen.getByText('Attempt logged')).toBeInTheDocument();
+        expect(screen.getByTestId('notice-drain')).toHaveStyle({ animationPlayState: 'paused' });
+        fireEvent.blur(undo);
+        advance(1900);
+        expect(screen.getByText('Attempt logged')).toBeInTheDocument();
+        advance(200);
+        advance(1000);
+        expect(screen.queryByText('Attempt logged')).not.toBeInTheDocument();
+      });
+
+      it('a held notice that is replaced does not stall the next window', async () => {
+        setupAttempt();
+        render(ui());
+        fireEvent.click(screen.getByTestId('attempt-button'));
+        fireEvent.focus(await screen.findByRole('button', { name: 'Undo' }));
+        // Log again while held; no blur or pointer-leave fires for the old notice.
+        fireEvent.click(screen.getByTestId('attempt-button'));
+        await act(async () => {
+          await Promise.resolve();
+        });
+        advance(5000);
+        advance(1000);
+        expect(screen.queryByText('Attempt logged')).not.toBeInTheDocument();
+      });
     });
 
     it('a new action moves the inline undo', async () => {
@@ -948,7 +1048,59 @@ describe('Session Page', () => {
       setupAttempt();
       mockDb.attempts.toArray.mockResolvedValue([attemptRow]);
       mockDb.problems.add.mockResolvedValue('1');
+      // Mirror the saved session into the live-query mock so the list updates.
+      const putOk = vi.fn<typeof db.sessions.put>().mockResolvedValue('1');
+      mockDb.sessions.put.mockImplementation((saved) => {
+        vi.mocked(useCurrentSession).mockReturnValue(saved);
+        return putOk(saved);
+      });
     };
+
+    it('deleted row shows where the card was', async () => {
+      setupDelete();
+      // Newest first: Newer, then the deleted problem, then Older.
+      const newer: SessionProblem = {
+        ...mockProblem,
+        id: '2',
+        name: 'Newer',
+        createdAt: '2999-01-01T00:00:00.000Z',
+      };
+      const older: SessionProblem = {
+        ...mockProblem,
+        id: '3',
+        name: 'Older',
+        createdAt: '2000-01-01T00:00:00.000Z',
+      };
+      vi.mocked(useCurrentSession).mockReturnValue({
+        ...sessionWithProblem,
+        problems: [older, prev, newer],
+      });
+      render(ui());
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Test Problem' }));
+
+      const row = (await screen.findByText('Problem deleted')).closest('li');
+      expect(row?.previousElementSibling).toHaveTextContent('Newer');
+      expect(row?.nextElementSibling).toHaveTextContent('Older');
+      expect(screen.queryByText('Test Problem')).not.toBeInTheDocument();
+    });
+
+    it('undo restores the card in place', async () => {
+      setupDelete();
+      mockDb.sessions.get.mockResolvedValue({ ...sessionWithProblem, problems: [] });
+      const updateOk = vi.fn<typeof db.sessions.update>().mockResolvedValue(1);
+      mockDb.sessions.update.mockImplementation((key, changes) => {
+        vi.mocked(useCurrentSession).mockReturnValue(sessionWithProblem);
+        return updateOk(key, changes);
+      });
+      const { rerender } = render(ui());
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Test Problem' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => {
+        expect(mockDb.sessions.update).toHaveBeenCalled();
+      });
+      rerender(ui());
+      expect(await screen.findByText('Test Problem')).toBeInTheDocument();
+    });
 
     it('deletes a problem and its attempts', async () => {
       setupDelete();

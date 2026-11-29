@@ -2,9 +2,18 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { createTheme } from '@mui/material';
 import QuickLog from '../QuickLog';
+import { AppThemeProvider } from '../../theme/AppThemeProvider';
 import type { SessionProblem } from '../../types';
 import { AttemptType } from '../../types';
 import { useProblemsAtGrade } from '../../db/index';
+
+const { setListAnimated } = vi.hoisted(() => ({
+  setListAnimated: vi.fn<(enabled: boolean) => void>(),
+}));
+
+vi.mock('@formkit/auto-animate/react', () => ({
+  useAutoAnimate: () => [() => undefined, setListAnimated],
+}));
 
 vi.mock('../../db/index', () => ({
   useProblemsAtGrade: vi.fn<typeof useProblemsAtGrade>(),
@@ -332,6 +341,36 @@ describe('QuickLog rows', () => {
     expect(screen.getByText(/Send logged/)).toBeInTheDocument();
   });
 
+  it("renders the deleted row at the problem's sorted position", () => {
+    const base = {
+      sessionId: 's1',
+      onAddProblem: vi.fn(),
+      onAddAttempt: vi.fn(),
+      onDeleteProblem: vi.fn(),
+    };
+    const newest = makeProblem({ id: 'n', name: 'Newest', createdAt: '2025-01-02T12:00:00.000Z' });
+    const oldest = makeProblem({ id: 'o', name: 'Oldest', createdAt: '2025-01-02T08:00:00.000Z' });
+    const gone = makeProblem({ id: 'g', name: 'Gone', createdAt: '2025-01-02T10:00:00.000Z' });
+    const notice = {
+      message: 'Problem deleted',
+      severity: 'info' as const,
+      problem: gone,
+    };
+    const { rerender } = render(
+      <QuickLog {...base} problems={[newest, oldest]} deletedNotice={notice} />,
+    );
+    const items = Array.from(screen.getByRole('list').children);
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent('Newest');
+    expect(items[1]).toHaveTextContent('Problem deleted');
+    expect(items[2]).toHaveTextContent('Oldest');
+
+    // After undo the live list holds the id again, so the snapshot is skipped.
+    rerender(<QuickLog {...base} problems={[newest, gone, oldest]} deletedNotice={notice} />);
+    expect(screen.queryByText('Problem deleted')).not.toBeInTheDocument();
+    expect(screen.getByText('Gone')).toBeInTheDocument();
+  });
+
   it('lists problems newest first', () => {
     renderLog([
       makeProblem({ id: 'a', name: 'Old', createdAt: '2025-01-02T10:00:00.000Z' }),
@@ -399,5 +438,39 @@ describe('QuickLog rows', () => {
   it('no one-tap add button', () => {
     renderLog([makeProblem({ id: 'a', frenchGrade: '6b' })]);
     expect(screen.queryByRole('button', { name: /^Add (?!Problem)/ })).not.toBeInTheDocument();
+  });
+
+  it('list animation off under reduce, on otherwise', () => {
+    localStorage.setItem('matside.reduceMotion', 'on');
+    const { unmount } = render(
+      <AppThemeProvider>
+        <QuickLog
+          sessionId="s1"
+          problems={[]}
+          onAddProblem={vi.fn()}
+          onAddAttempt={vi.fn()}
+          onDeleteProblem={vi.fn()}
+        />
+      </AppThemeProvider>,
+    );
+    expect(setListAnimated).toHaveBeenCalledWith(false);
+    expect(setListAnimated).not.toHaveBeenCalledWith(true);
+    unmount();
+    setListAnimated.mockClear();
+    localStorage.setItem('matside.reduceMotion', 'off');
+    render(
+      <AppThemeProvider>
+        <QuickLog
+          sessionId="s1"
+          problems={[]}
+          onAddProblem={vi.fn()}
+          onAddAttempt={vi.fn()}
+          onDeleteProblem={vi.fn()}
+        />
+      </AppThemeProvider>,
+    );
+    expect(setListAnimated).toHaveBeenCalledWith(true);
+    expect(setListAnimated).not.toHaveBeenCalledWith(false);
+    localStorage.removeItem('matside.reduceMotion');
   });
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Paper, Stack, Chip } from '@mui/material';
 import PageHeader from '../components/PageHeader';
 import QuickLog from '../components/QuickLog';
@@ -13,6 +13,7 @@ import { db, useCurrentSession, useLatestEndedSession } from '../db';
 import { requestPersistentStorage } from '../utils/storage';
 import { insertProblem, removeProblem, replaceProblem } from '../utils/undo';
 import { newId } from '../utils/id';
+import { UNDO_WINDOW_MS, useUndoWindow } from '../hooks/useUndoWindow';
 import { removeGoalAt } from '../utils/sessions';
 import {
   sanitizeGoals,
@@ -38,13 +39,19 @@ const emptyReview: PostSessionReview = {
   achievedGoals: [],
 };
 
-type FeedbackTarget = { kind: 'problem'; id: string } | { kind: 'add' | 'top' | 'wrapup' };
+type FeedbackTarget =
+  | { kind: 'problem'; id: string }
+  | { kind: 'deleted'; problem: SessionProblem }
+  | { kind: 'add' | 'top' | 'wrapup' };
 
 interface Feedback {
   target: FeedbackTarget;
   message: string;
   severity: 'info' | 'error';
   undo?: () => Promise<void>;
+  /** Counts down and expires (info + undo, except "Session ended"). */
+  windowed: boolean;
+  leaving: boolean;
 }
 
 const SAVE_ERROR_MESSAGE = "Couldn't save. Try again.";
@@ -59,6 +66,21 @@ const SessionPage = () => {
   const [liveCheckIn, setLiveCheckIn] = useState<PreSessionData>(defaultPreSessionData);
   const [loadedId, setLoadedId] = useState<string | undefined>(undefined);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [heldKey, setHeldKey] = useState<string | null>(null);
+  // Bumped on every showFeedback so each notice gets a fresh countdown key.
+  const [feedbackSeq, setFeedbackSeq] = useState(0);
+  const currentKey = `feedback-${String(feedbackSeq)}`;
+  const windowKey = feedback?.windowed && !feedback.leaving ? currentKey : null;
+  const { pause, resume } = useUndoWindow(windowKey, () => {
+    setFeedback((current) => (current ? { ...current, leaving: true } : current));
+  });
+
+  // A held notice that closes or is replaced may never fire pointer-leave or
+  // blur, so release the hold whenever the notice changes.
+  const feedbackLeaving = feedback?.leaving;
+  useEffect(() => {
+    resume();
+  }, [feedbackSeq, feedbackLeaving, resume]);
 
   const showFeedback = (
     target: FeedbackTarget,
@@ -66,7 +88,15 @@ const SessionPage = () => {
     severity: 'info' | 'error',
     undo?: () => Promise<void>,
   ) => {
-    setFeedback({ target, message, severity, undo });
+    setFeedbackSeq((n) => n + 1);
+    setFeedback({
+      target,
+      message,
+      severity,
+      undo,
+      windowed: severity === 'info' && undo !== undefined && target.kind !== 'top',
+      leaving: false,
+    });
   };
 
   const showSaveError = (target: FeedbackTarget) => {
@@ -88,9 +118,24 @@ const SessionPage = () => {
 
   const noticeFor = (match: (target: FeedbackTarget) => boolean): Notice | undefined => {
     if (!feedback || !match(feedback.target)) return undefined;
+    const key = currentKey;
     return {
       message: feedback.message,
       severity: feedback.severity,
+      ...(feedback.windowed
+        ? {
+            open: !feedback.leaving,
+            onExited: () => {
+              setFeedback((current) => (current?.leaving ? null : current));
+            },
+            drain: { key, durationMs: UNDO_WINDOW_MS, paused: heldKey === key },
+            onHoldChange: (held: boolean) => {
+              setHeldKey(held ? key : null);
+              if (held) pause();
+              else resume();
+            },
+          }
+        : {}),
       onUndo: feedback.undo
         ? () => {
             void runUndo(feedback);
@@ -107,6 +152,12 @@ const SessionPage = () => {
   const problemNotice =
     problemTarget !== undefined && baseProblemNotice
       ? { ...baseProblemNotice, problemId: problemTarget }
+      : undefined;
+  const deletedProblem = feedback?.target.kind === 'deleted' ? feedback.target.problem : undefined;
+  const baseDeletedNotice = noticeFor((t) => t.kind === 'deleted');
+  const deletedNotice =
+    deletedProblem !== undefined && baseDeletedNotice
+      ? { ...baseDeletedNotice, problem: deletedProblem }
       : undefined;
 
   if (currentSession?.id !== loadedId) {
@@ -357,7 +408,7 @@ const SessionPage = () => {
         ...currentSession,
         problems: removeProblem(currentSession.problems, problemId),
       });
-      showFeedback({ kind: 'add' }, 'Problem deleted', 'info', async () => {
+      showFeedback({ kind: 'deleted', problem }, 'Problem deleted', 'info', async () => {
         await db.problems.add(problem);
         for (const attempt of attempts) {
           await db.attempts.add(attempt);
@@ -462,6 +513,7 @@ const SessionPage = () => {
                   }}
                   problemNotice={problemNotice}
                   addNotice={addNotice}
+                  deletedNotice={deletedNotice}
                 />
                 <Stack direction="row" sx={{ mt: 2, gap: 1 }}>
                   <Button

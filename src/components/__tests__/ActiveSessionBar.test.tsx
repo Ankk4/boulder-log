@@ -124,6 +124,73 @@ describe('ActiveSessionBar', () => {
     expect(bar).toHaveTextContent('0 flashes');
   });
 
+  describe('count highlight', () => {
+    const spanFor = (text: string) => screen.getByText(text);
+
+    it('highlights only the changed count mid-session', () => {
+      vi.mocked(useCurrentSession).mockReturnValue(session);
+      const { rerender } = renderBar('/session');
+      vi.mocked(useCurrentSession).mockReturnValue({ ...session, problems: [problem({})] });
+      rerender(
+        <MemoryRouter initialEntries={['/session']}>
+          <ActiveSessionBar />
+          <Path />
+        </MemoryRouter>,
+      );
+      expect(spanFor('1 problem')).toHaveAttribute('data-highlight', 'true');
+      expect(spanFor('0 sends')).toHaveAttribute('data-highlight', 'false');
+      expect(spanFor('0 attempts')).toHaveAttribute('data-highlight', 'false');
+      expect(spanFor('0 flashes')).toHaveAttribute('data-highlight', 'false');
+      expect(screen.getByRole('region', { name: 'Active session' })).toHaveTextContent(
+        '1 problem · 0 sends · 0 attempts · 0 flashes',
+      );
+    });
+
+    it('highlight clears after a moment', () => {
+      vi.mocked(useCurrentSession).mockReturnValue(session);
+      const { rerender } = renderBar();
+      vi.mocked(useCurrentSession).mockReturnValue({ ...session, problems: [problem({})] });
+      rerender(
+        <MemoryRouter>
+          <ActiveSessionBar />
+        </MemoryRouter>,
+      );
+      expect(spanFor('1 problem')).toHaveAttribute('data-highlight', 'true');
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(spanFor('1 problem')).toHaveAttribute('data-highlight', 'false');
+    });
+
+    it('no highlight on mount', () => {
+      vi.mocked(useCurrentSession).mockReturnValue({
+        ...session,
+        problems: [problem({ send: true })],
+      });
+      renderBar('/session');
+      for (const t of ['1 problem', '1 send', '0 attempts', '0 flashes']) {
+        expect(spanFor(t)).toHaveAttribute('data-highlight', 'false');
+      }
+    });
+
+    it('no highlight when a new session starts', () => {
+      vi.mocked(useCurrentSession).mockReturnValue(session);
+      const { rerender } = renderBar();
+      vi.mocked(useCurrentSession).mockReturnValue({
+        ...session,
+        id: '2',
+        problems: [problem({ send: true })],
+      });
+      rerender(
+        <MemoryRouter>
+          <ActiveSessionBar />
+        </MemoryRouter>,
+      );
+      expect(spanFor('1 problem')).toHaveAttribute('data-highlight', 'false');
+      expect(spanFor('1 send')).toHaveAttribute('data-highlight', 'false');
+    });
+  });
+
   it('omits attempts and flashes in history view', () => {
     vi.mocked(useCurrentSession).mockReturnValue(session);
     renderBar('/history');
