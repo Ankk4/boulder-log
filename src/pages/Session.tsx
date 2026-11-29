@@ -39,7 +39,10 @@ const emptyReview: PostSessionReview = {
   achievedGoals: [],
 };
 
-type FeedbackTarget = { kind: 'problem'; id: string } | { kind: 'add' | 'top' | 'wrapup' };
+type FeedbackTarget =
+  | { kind: 'problem'; id: string }
+  | { kind: 'deleted'; problem: SessionProblem }
+  | { kind: 'add' | 'top' | 'wrapup' };
 
 interface Feedback {
   target: FeedbackTarget;
@@ -149,6 +152,12 @@ const SessionPage = () => {
   const problemNotice =
     problemTarget !== undefined && baseProblemNotice
       ? { ...baseProblemNotice, problemId: problemTarget }
+      : undefined;
+  const deletedProblem = feedback?.target.kind === 'deleted' ? feedback.target.problem : undefined;
+  const baseDeletedNotice = noticeFor((t) => t.kind === 'deleted');
+  const deletedNotice =
+    deletedProblem !== undefined && baseDeletedNotice
+      ? { ...baseDeletedNotice, problem: deletedProblem }
       : undefined;
 
   if (currentSession?.id !== loadedId) {
@@ -399,7 +408,7 @@ const SessionPage = () => {
         ...currentSession,
         problems: removeProblem(currentSession.problems, problemId),
       });
-      showFeedback({ kind: 'add' }, 'Problem deleted', 'info', async () => {
+      showFeedback({ kind: 'deleted', problem }, 'Problem deleted', 'info', async () => {
         await db.problems.add(problem);
         for (const attempt of attempts) {
           await db.attempts.add(attempt);
@@ -504,6 +513,7 @@ const SessionPage = () => {
                   }}
                   problemNotice={problemNotice}
                   addNotice={addNotice}
+                  deletedNotice={deletedNotice}
                 />
                 <Stack direction="row" sx={{ mt: 2, gap: 1 }}>
                   <Button

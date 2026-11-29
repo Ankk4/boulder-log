@@ -10,6 +10,7 @@ import {
   Stack,
   Typography,
   List,
+  ListItem,
   Paper,
   IconButton,
   Chip,
@@ -38,6 +39,7 @@ interface QuickLogProps {
   onDeleteProblem: (problemId: string) => void;
   problemNotice?: Notice & { problemId: string };
   addNotice?: Notice;
+  deletedNotice?: Notice & { problem: SessionProblem };
 }
 
 const QuickLog = ({
@@ -48,6 +50,7 @@ const QuickLog = ({
   onDeleteProblem,
   problemNotice,
   addNotice,
+  deletedNotice,
 }: QuickLogProps) => {
   const [isAddingProblem, setIsAddingProblem] = useState(false);
   const [newProblemName, setNewProblemName] = useState('');
@@ -67,6 +70,12 @@ const QuickLog = ({
   };
 
   const last = lastUsedGrades(problems);
+
+  // After undo the live list holds the id again, so the snapshot is skipped.
+  const snapshotNotice =
+    deletedNotice && !problems.some((p) => p.id === deletedNotice.problem.id)
+      ? deletedNotice
+      : undefined;
 
   const handleAddProblem = () => {
     const frenchGrade = sanitizeGrade(newFrenchGrade);
@@ -133,13 +142,21 @@ const QuickLog = ({
       )}
 
       <List>
-        {[...problems]
+        {[...problems, ...(snapshotNotice ? [snapshotNotice.problem] : [])]
           .sort(
             (x, y) =>
               Number(x.flash || x.send) - Number(y.flash || y.send) ||
               y.createdAt.localeCompare(x.createdAt),
           )
           .map((problem) => {
+            if (snapshotNotice && problem.id === snapshotNotice.problem.id) {
+              const { problem: _snapshot, ...notice } = snapshotNotice;
+              return (
+                <ListItem key={problem.id} disablePadding sx={{ display: 'block', mb: 2 }}>
+                  <InlineNotice {...notice} />
+                </ListItem>
+              );
+            }
             const attemptCount = problem.attempts.length;
             const done = problem.flash || problem.send;
             return (

@@ -1048,7 +1048,51 @@ describe('Session Page', () => {
       setupAttempt();
       mockDb.attempts.toArray.mockResolvedValue([attemptRow]);
       mockDb.problems.add.mockResolvedValue('1');
+      // Mirror the saved session into the live-query mock so the list updates.
+      const putOk = vi.fn<typeof db.sessions.put>().mockResolvedValue('1');
+      mockDb.sessions.put.mockImplementation((saved) => {
+        vi.mocked(useCurrentSession).mockReturnValue(saved);
+        return putOk(saved);
+      });
     };
+
+    it('deleted row shows where the card was', async () => {
+      setupDelete();
+      const other: SessionProblem = { ...mockProblem, id: '2', name: 'Other' };
+      const both = {
+        ...sessionWithProblem,
+        problems: [prev, other],
+      };
+      vi.mocked(useCurrentSession).mockReturnValue(both);
+      render(ui());
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Test Problem' }));
+
+      const row = (await screen.findByText('Problem deleted')).closest('li');
+      expect(row).not.toBeNull();
+      const items = screen.getAllByRole('listitem');
+      expect(items.indexOf(row as HTMLElement)).toBeGreaterThanOrEqual(0);
+      expect(row?.nextElementSibling ?? row?.previousElementSibling).not.toBeNull();
+      expect(screen.getByText('Other')).toBeInTheDocument();
+      expect(screen.queryByText('Test Problem')).not.toBeInTheDocument();
+    });
+
+    it('undo restores the card in place', async () => {
+      setupDelete();
+      mockDb.sessions.get.mockResolvedValue({ ...sessionWithProblem, problems: [] });
+      const updateOk = vi.fn<typeof db.sessions.update>().mockResolvedValue(1);
+      mockDb.sessions.update.mockImplementation((key, changes) => {
+        vi.mocked(useCurrentSession).mockReturnValue(sessionWithProblem);
+        return updateOk(key, changes);
+      });
+      const { rerender } = render(ui());
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Test Problem' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => {
+        expect(mockDb.sessions.update).toHaveBeenCalled();
+      });
+      rerender(ui());
+      expect(await screen.findByText('Test Problem')).toBeInTheDocument();
+    });
 
     it('deletes a problem and its attempts', async () => {
       setupDelete();
