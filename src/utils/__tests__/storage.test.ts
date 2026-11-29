@@ -2,11 +2,36 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   getBackupSnoozeUntil,
   getLastBackupAt,
+  getReduceMotionPref,
   getStorageStatus,
   requestPersistentStorage,
   setBackupSnoozeUntil,
   setLastBackupAt,
+  setReduceMotionPref,
 } from '../storage';
+
+describe('reduce-motion pref', () => {
+  it('reduce-motion pref defaults to system', () => {
+    expect(getReduceMotionPref()).toBe('system');
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    expect(getReduceMotionPref()).toBe('system');
+  });
+
+  it('reduce-motion pref round-trips on and off', () => {
+    setReduceMotionPref('on');
+    expect(localStorage.getItem('matside.reduceMotion')).toBe('on');
+    expect(getReduceMotionPref()).toBe('on');
+    setReduceMotionPref('off');
+    expect(getReduceMotionPref()).toBe('off');
+  });
+
+  it('reduce-motion pref ignores unknown values', () => {
+    localStorage.setItem('matside.reduceMotion', 'banana');
+    expect(getReduceMotionPref()).toBe('system');
+  });
+});
 
 function stubStorage(storage: unknown) {
   Object.defineProperty(navigator, 'storage', { value: storage, configurable: true });

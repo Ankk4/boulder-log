@@ -27,6 +27,8 @@ export default tseslint.config(
       'react-refresh': reactRefresh,
     },
     rules: {
+      // No type-check suppressions, including @ts-expect-error (stub globals with vi.stubGlobal instead).
+      '@typescript-eslint/ban-ts-comment': ['error', { 'ts-expect-error': true }],
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-unused-vars': [
         'error',

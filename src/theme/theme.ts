@@ -1,5 +1,5 @@
 import { alpha, createTheme } from '@mui/material/styles';
-import type { Theme } from '@mui/material/styles';
+import type { ReducedMotionMode, Theme } from '@mui/material/styles';
 import { brand } from './brand';
 
 interface PhaseColor {
@@ -27,9 +27,13 @@ const DENSE_TOOLBAR_HEIGHT = 48;
 
 export const DEFAULT_THEME_MODE = 'dark' as const;
 
-export function createAppTheme(mode: 'light' | 'dark'): Theme {
+export function createAppTheme(
+  mode: 'light' | 'dark',
+  reducedMotion: ReducedMotionMode = 'system',
+): Theme {
   const t = brand[mode];
   return createTheme({
+    motion: { reducedMotion },
     palette: {
       mode,
       primary: { main: t.primary, contrastText: t.primaryContrast },

@@ -1,5 +1,4 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router';
-import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import Layout from './components/Layout';
 import Overview from './pages/Overview';
@@ -9,13 +8,11 @@ import Session from './pages/Session';
 import SessionDetail from './pages/SessionDetail';
 import Workouts from './pages/Workouts';
 import WorkoutRun from './pages/WorkoutRun';
-import { createAppTheme, DEFAULT_THEME_MODE } from './theme/theme';
-
-const theme = createAppTheme(DEFAULT_THEME_MODE);
+import { AppThemeProvider } from './theme/AppThemeProvider';
 
 function App() {
   return (
-    <ThemeProvider theme={theme}>
+    <AppThemeProvider>
       <CssBaseline enableColorScheme />
       <Router basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
         <Layout>
@@ -34,7 +31,7 @@ function App() {
           </Routes>
         </Layout>
       </Router>
-    </ThemeProvider>
+    </AppThemeProvider>
   );
 }
 
