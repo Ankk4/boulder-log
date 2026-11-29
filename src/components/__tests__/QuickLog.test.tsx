@@ -2,9 +2,18 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { createTheme } from '@mui/material';
 import QuickLog from '../QuickLog';
+import { AppThemeProvider } from '../../theme/AppThemeProvider';
 import type { SessionProblem } from '../../types';
 import { AttemptType } from '../../types';
 import { useProblemsAtGrade } from '../../db/index';
+
+const { setListAnimated } = vi.hoisted(() => ({
+  setListAnimated: vi.fn<(enabled: boolean) => void>(),
+}));
+
+vi.mock('@formkit/auto-animate/react', () => ({
+  useAutoAnimate: () => [() => undefined, setListAnimated],
+}));
 
 vi.mock('../../db/index', () => ({
   useProblemsAtGrade: vi.fn<typeof useProblemsAtGrade>(),
@@ -429,5 +438,39 @@ describe('QuickLog rows', () => {
   it('no one-tap add button', () => {
     renderLog([makeProblem({ id: 'a', frenchGrade: '6b' })]);
     expect(screen.queryByRole('button', { name: /^Add (?!Problem)/ })).not.toBeInTheDocument();
+  });
+
+  it('list animation off under reduce, on otherwise', () => {
+    localStorage.setItem('matside.reduceMotion', 'on');
+    const { unmount } = render(
+      <AppThemeProvider>
+        <QuickLog
+          sessionId="s1"
+          problems={[]}
+          onAddProblem={vi.fn()}
+          onAddAttempt={vi.fn()}
+          onDeleteProblem={vi.fn()}
+        />
+      </AppThemeProvider>,
+    );
+    expect(setListAnimated).toHaveBeenCalledWith(false);
+    expect(setListAnimated).not.toHaveBeenCalledWith(true);
+    unmount();
+    setListAnimated.mockClear();
+    localStorage.setItem('matside.reduceMotion', 'off');
+    render(
+      <AppThemeProvider>
+        <QuickLog
+          sessionId="s1"
+          problems={[]}
+          onAddProblem={vi.fn()}
+          onAddAttempt={vi.fn()}
+          onDeleteProblem={vi.fn()}
+        />
+      </AppThemeProvider>,
+    );
+    expect(setListAnimated).toHaveBeenCalledWith(true);
+    expect(setListAnimated).not.toHaveBeenCalledWith(false);
+    localStorage.removeItem('matside.reduceMotion');
   });
 });
