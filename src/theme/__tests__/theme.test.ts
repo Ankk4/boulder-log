@@ -21,6 +21,15 @@ describe('createAppTheme', () => {
     expect(t.palette.background.paper).toBe('#26292D');
   });
 
+  it('reduced motion defaults to system', () => {
+    expect(createAppTheme('light').motion.reducedMotion).toBe('system');
+  });
+
+  it('reduced motion follows the argument', () => {
+    expect(createAppTheme('light', 'always').motion.reducedMotion).toBe('always');
+    expect(createAppTheme('dark', 'never').motion.reducedMotion).toBe('never');
+  });
+
   it('default mode is dark', () => {
     expect(DEFAULT_THEME_MODE).toBe('dark');
   });

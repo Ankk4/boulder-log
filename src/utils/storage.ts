@@ -1,8 +1,11 @@
+import type { ReduceMotionPref } from '../theme/motion';
+
 export type PersistResult = 'persisted' | 'denied' | 'unsupported';
 export type StorageStatus = 'persistent' | 'best-effort' | 'unknown';
 
 const LAST_BACKUP_KEY = 'matside.lastBackupAt';
 const SNOOZE_KEY = 'matside.backupSnoozeUntil';
+const REDUCE_MOTION_KEY = 'matside.reduceMotion';
 
 export async function requestPersistentStorage(): Promise<PersistResult> {
   try {
@@ -45,6 +48,15 @@ function writePref(key: string, value: string): void {
   } catch {
     // Preference is optional; ignore storage failures.
   }
+}
+
+export function getReduceMotionPref(): ReduceMotionPref {
+  const v = readPref(REDUCE_MOTION_KEY);
+  return v === 'on' || v === 'off' ? v : 'system';
+}
+
+export function setReduceMotionPref(pref: ReduceMotionPref): void {
+  writePref(REDUCE_MOTION_KEY, pref);
 }
 
 export function getLastBackupAt(): string | null {
