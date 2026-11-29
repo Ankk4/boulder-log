@@ -11,13 +11,20 @@ import {
   Typography,
   List,
   Paper,
+  IconButton,
+  Chip,
 } from '@mui/material';
-import { Add as AddIcon } from '@mui/icons-material';
+import {
+  Add as AddIcon,
+  Check as CheckIcon,
+  DeleteOutlined as DeleteIcon,
+  Star as StarIcon,
+} from '@mui/icons-material';
 import GradePicker from './GradePicker';
 import InlineNotice from './InlineNotice';
 import type { Notice } from './InlineNotice';
 import { useProblemsAtGrade } from '../db/index';
-import { colorRange } from '../utils/grades';
+import { colorGrades, colorRange } from '../utils/grades';
 import { autoName, gradeLabel, lastUsedGrades, summarizeLastTime } from '../utils/problemDefaults';
 import { AttemptType } from '../types';
 import type { SessionProblem } from '../types';
@@ -28,6 +35,7 @@ interface QuickLogProps {
   problems: SessionProblem[];
   onAddProblem: (problem: Omit<SessionProblem, 'id' | 'attempts'>) => void;
   onAddAttempt: (problemId: string, type: AttemptType) => void;
+  onDeleteProblem: (problemId: string) => void;
   problemNotice?: Notice & { problemId: string };
   addNotice?: Notice;
 }
@@ -37,6 +45,7 @@ const QuickLog = ({
   problems,
   onAddProblem,
   onAddAttempt,
+  onDeleteProblem,
   problemNotice,
   addNotice,
 }: QuickLogProps) => {
@@ -50,8 +59,9 @@ const QuickLog = ({
   const lastTime = label && history ? summarizeLastTime(history, sessionId, label) : null;
 
   const openDialog = () => {
-    setNewFrenchGrade(last?.frenchGrade ?? '');
-    setNewColorGrade(last?.colorGrade ?? '');
+    const french = last?.frenchGrade ?? '';
+    setNewFrenchGrade(french);
+    setNewColorGrade(french ? '' : (last?.colorGrade ?? ''));
     setNewProblemName('');
     setIsAddingProblem(true);
   };
@@ -60,7 +70,7 @@ const QuickLog = ({
 
   const handleAddProblem = () => {
     const frenchGrade = sanitizeGrade(newFrenchGrade);
-    const colorGrade = sanitizeGrade(newColorGrade);
+    const colorGrade = frenchGrade ? '' : sanitizeGrade(newColorGrade);
     const gradeText = gradeLabel({ frenchGrade, colorGrade });
     const name = sanitizeProblemName(newProblemName) || autoName(problems, gradeText);
 
@@ -101,12 +111,14 @@ const QuickLog = ({
           py: 1,
           position: { xs: 'sticky', md: 'static' },
           bottom: 'calc(56px + env(safe-area-inset-bottom))',
-          bgcolor: 'background.default',
+          bgcolor: 'inherit',
+          backgroundImage: 'inherit',
           zIndex: 1,
         }}
       >
         <Button
           variant="contained"
+          fullWidth
           startIcon={<AddIcon />}
           onClick={openDialog}
           sx={{ minHeight: 48 }}
@@ -121,53 +133,139 @@ const QuickLog = ({
       )}
 
       <List>
-        {problems.map((problem) => {
-          const attemptCount = problem.attempts.length;
-          return (
-            <Paper key={problem.id} sx={{ mb: 2, p: 1.5 }}>
-              <Typography variant="subtitle1" noWrap>
-                {problem.name}
-                {problem.flash && ' 🌟'}
-                {problem.send && ' ✓'}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {problem.frenchGrade && `French Grade: ${problem.frenchGrade}`}
-                {problem.frenchGrade && problem.colorGrade && ' | '}
-                {problem.colorGrade && `Color: ${colorRange(problem.colorGrade)}`}
-                {(problem.flash || problem.send) && ' • Completed'}
-              </Typography>
-              <Stack direction="row" sx={{ gap: 1, mt: 1 }}>
-                <Button
-                  variant="contained"
-                  onClick={() => {
-                    onAddAttempt(problem.id, AttemptType.ATTEMPT);
-                  }}
-                  disabled={problem.flash || problem.send}
-                  sx={{ minHeight: 48, flex: 1, minWidth: 0 }}
-                  data-testid="attempt-button"
-                >
-                  {`Attempt (${String(attemptCount)})`}
-                </Button>
-                <Button
-                  variant="contained"
-                  color={problem.send || problem.flash ? 'success' : 'primary'}
-                  onClick={() => {
-                    onAddAttempt(
-                      problem.id,
-                      problem.attempts.length === 0 ? AttemptType.FLASH : AttemptType.SEND,
-                    );
-                  }}
-                  disabled={problem.flash || problem.send}
-                  sx={{ minHeight: 48, flex: 1, minWidth: 0 }}
-                  data-testid="send-button"
-                >
-                  Send
-                </Button>
-              </Stack>
-              {problemNotice?.problemId === problem.id && <InlineNotice {...problemNotice} />}
-            </Paper>
-          );
-        })}
+        {[...problems]
+          .sort(
+            (x, y) =>
+              Number(x.flash || x.send) - Number(y.flash || y.send) ||
+              y.createdAt.localeCompare(x.createdAt),
+          )
+          .map((problem) => {
+            const attemptCount = problem.attempts.length;
+            const done = problem.flash || problem.send;
+            return (
+              <Paper key={problem.id} sx={{ mb: 2, p: 1.5 }}>
+                <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
+                  <Stack
+                    direction="row"
+                    sx={{ gap: 1, alignItems: 'center', flex: 1, minWidth: 0 }}
+                  >
+                    {(problem.frenchGrade || problem.colorGrade) && (
+                      <Stack
+                        direction="row"
+                        sx={{ gap: 1, alignItems: 'center', flexShrink: 0, flexWrap: 'nowrap' }}
+                      >
+                        {problem.frenchGrade && (
+                          <Typography variant="body2" color="text.secondary" noWrap>
+                            {problem.frenchGrade}
+                          </Typography>
+                        )}
+                        {problem.colorGrade && (
+                          <Stack direction="row" sx={{ gap: 0.75, alignItems: 'center' }}>
+                            <Box
+                              component="span"
+                              aria-hidden="true"
+                              data-testid={`grade-swatch-${problem.colorGrade}`}
+                              sx={{
+                                width: 14,
+                                height: 14,
+                                flexShrink: 0,
+                                backgroundColor: colorGrades.find(
+                                  (c) => c.name === problem.colorGrade,
+                                )?.color,
+                                borderRadius: '3px',
+                                border: 1,
+                                borderColor: 'text.secondary',
+                              }}
+                            />
+                            <Typography variant="body2" color="text.secondary" noWrap>
+                              {colorRange(problem.colorGrade)}
+                            </Typography>
+                          </Stack>
+                        )}
+                      </Stack>
+                    )}
+                    <Typography variant="subtitle1" noWrap sx={{ minWidth: 0 }}>
+                      {problem.name}
+                    </Typography>
+                  </Stack>
+                  <Stack direction="row" sx={{ gap: 1, alignItems: 'center', flexShrink: 0 }}>
+                    {done && (
+                      <Chip
+                        size="small"
+                        color="success"
+                        icon={problem.flash ? <StarIcon /> : <CheckIcon />}
+                        label={problem.flash ? 'Flashed' : `Sent · ${String(attemptCount)}`}
+                        sx={{ flexShrink: 0, '& .MuiChip-icon': { color: 'secondary.main' } }}
+                      />
+                    )}
+                    <IconButton
+                      aria-label={`Delete ${problem.name}`}
+                      onClick={() => {
+                        onDeleteProblem(problem.id);
+                      }}
+                      sx={{
+                        width: 48,
+                        height: 48,
+                        flexShrink: 0,
+                        my: -1,
+                        color: 'text.secondary',
+                      }}
+                    >
+                      <DeleteIcon />
+                    </IconButton>
+                  </Stack>
+                </Stack>
+                {!done && (
+                  <Stack direction="row" sx={{ gap: 1, mt: 1 }}>
+                    <Button
+                      variant="outlined"
+                      color="primary"
+                      aria-label={`Attempt, ${String(attemptCount)} ${attemptCount === 1 ? 'attempt' : 'attempts'}`}
+                      endIcon={
+                        <Box
+                          component="span"
+                          data-testid="attempt-count"
+                          sx={{
+                            bgcolor: 'primary.main',
+                            color: 'primary.contrastText',
+                            borderRadius: 4,
+                            px: 0.75,
+                            minWidth: 20,
+                            '&&': { fontSize: '0.75rem' },
+                            lineHeight: '20px',
+                          }}
+                        >
+                          {attemptCount}
+                        </Box>
+                      }
+                      onClick={() => {
+                        onAddAttempt(problem.id, AttemptType.ATTEMPT);
+                      }}
+                      sx={{ minHeight: 48, flex: 1, minWidth: 0 }}
+                      data-testid="attempt-button"
+                    >
+                      Attempt
+                    </Button>
+                    <Button
+                      variant="contained"
+                      color="success"
+                      onClick={() => {
+                        onAddAttempt(
+                          problem.id,
+                          attemptCount === 0 ? AttemptType.FLASH : AttemptType.SEND,
+                        );
+                      }}
+                      sx={{ minHeight: 48, flex: 1, minWidth: 0 }}
+                      data-testid="send-button"
+                    >
+                      Send
+                    </Button>
+                  </Stack>
+                )}
+                {problemNotice?.problemId === problem.id && <InlineNotice {...problemNotice} />}
+              </Paper>
+            );
+          })}
       </List>
 
       <Dialog

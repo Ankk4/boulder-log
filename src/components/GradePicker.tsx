@@ -35,6 +35,7 @@ const GradePicker = ({
                 variant={selected ? 'filled' : 'outlined'}
                 onClick={() => {
                   onFrenchGradeChange(selected ? '' : grade);
+                  if (!selected) onColorGradeChange('');
                 }}
                 sx={chipSx}
               />
@@ -60,6 +61,7 @@ const GradePicker = ({
                 variant={selected ? 'filled' : 'outlined'}
                 onClick={() => {
                   onColorGradeChange(selected ? '' : grade.name);
+                  if (!selected) onFrenchGradeChange('');
                 }}
                 icon={
                   <Box

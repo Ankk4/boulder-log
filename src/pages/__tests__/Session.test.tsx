@@ -351,7 +351,7 @@ describe('Session Page', () => {
   it.each([
     ['send', { send: true }],
     ['flash', { flash: true }],
-  ] as const)('disables Attempt once the problem is %s', (_name, status) => {
+  ] as const)('shows the label and no Attempt button once the problem is %s', (name, status) => {
     const problem: SessionProblem = { ...mockProblem, ...status };
     vi.mocked(useCurrentSession).mockReturnValue({ ...mockSession, problems: [problem] });
 
@@ -361,9 +361,8 @@ describe('Session Page', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByTestId('attempt-button'));
-
-    expect(screen.getByTestId('attempt-button')).toBeDisabled();
+    expect(screen.queryByTestId('attempt-button')).not.toBeInTheDocument();
+    expect(screen.getByText(name === 'send' ? /^Sent/ : 'Flashed')).toBeInTheDocument();
     expect(mockDb.attempts.add).not.toHaveBeenCalled();
   });
 
@@ -935,6 +934,62 @@ describe('Session Page', () => {
       });
       const sendCall = mockDb.attempts.add.mock.calls[1]?.[0];
       expect(mockDb.attempts.delete).toHaveBeenCalledWith(sendCall?.id);
+    });
+
+    const attemptRow = {
+      id: 'a1',
+      problemId: '1',
+      sessionId: '1',
+      timestamp: new Date().toISOString(),
+      type: AttemptType.ATTEMPT,
+    };
+
+    const setupDelete = () => {
+      setupAttempt();
+      mockDb.attempts.toArray.mockResolvedValue([attemptRow]);
+      mockDb.problems.add.mockResolvedValue('1');
+    };
+
+    it('deletes a problem and its attempts', async () => {
+      setupDelete();
+      render(ui());
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Test Problem' }));
+
+      await waitFor(() => {
+        expect(mockDb.sessions.put).toHaveBeenCalledWith(expect.objectContaining({ problems: [] }));
+      });
+      expect(mockDb.attempts.delete).toHaveBeenCalledWith('a1');
+      expect(mockDb.problems.delete).toHaveBeenCalledWith('1');
+      expect(await screen.findByText('Problem deleted')).toBeInTheDocument();
+    });
+
+    it('undo restores a deleted problem', async () => {
+      setupDelete();
+      const other: SessionProblem = { ...mockProblem, id: '2', name: 'Other' };
+      const both = { ...sessionWithProblem, problems: [prev, other] };
+      vi.mocked(useCurrentSession).mockReturnValue(both);
+      mockDb.sessions.get.mockResolvedValue({ ...both, problems: [other] });
+      render(ui());
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Test Problem' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+
+      await waitFor(() => {
+        expect(mockDb.sessions.update).toHaveBeenCalledWith('1', { problems: [prev, other] });
+      });
+      expect(mockDb.problems.add).toHaveBeenCalledWith(prev);
+      expect(mockDb.attempts.add).toHaveBeenCalledWith(attemptRow);
+    });
+
+    it('a failed delete shows an inline error', async () => {
+      setupDelete();
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      mockDb.problems.delete.mockRejectedValue(new Error('boom'));
+      render(ui());
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Test Problem' }));
+
+      expect(await screen.findByText("Couldn't save. Try again.")).toBeInTheDocument();
+      expect(screen.getByText('Test Problem')).toBeInTheDocument();
+      spy.mockRestore();
     });
 
     it('Undo can only be pressed once', async () => {

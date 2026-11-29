@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { createTheme } from '@mui/material';
 import QuickLog from '../QuickLog';
 import type { SessionProblem } from '../../types';
 import { AttemptType } from '../../types';
@@ -31,6 +32,7 @@ const renderLog = (problems: SessionProblem[] = [], onAddProblem = vi.fn()) => {
       problems={problems}
       onAddProblem={onAddProblem}
       onAddAttempt={vi.fn()}
+      onDeleteProblem={vi.fn()}
     />,
   );
   return onAddProblem;
@@ -44,6 +46,7 @@ const renderWithAttemptSpy = (problems: SessionProblem[]) => {
       problems={problems}
       onAddProblem={vi.fn()}
       onAddAttempt={onAddAttempt}
+      onDeleteProblem={vi.fn()}
     />,
   );
   return onAddAttempt;
@@ -82,6 +85,30 @@ describe('QuickLog add dialog', () => {
     expect(within(dialog).getByRole('button', { name: '5' })).toHaveAttribute(
       'aria-pressed',
       'false',
+    );
+  });
+
+  it('dialog preselects only the French grade when the last problem had both', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', colorGrade: 'Napakka' })]);
+    const dialog = openDialog();
+    expect(within(dialog).getByRole('button', { name: '6b' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(dialog).getByRole('button', { name: '6a+-6b+' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  it('adds a problem with only one grade', () => {
+    const onAdd = renderLog();
+    const dialog = openDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: '6a+-6b+' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '6a' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ frenchGrade: '6a', colorGrade: '' }),
     );
   });
 
@@ -155,13 +182,13 @@ describe('QuickLog rows', () => {
 
   it('rows show the colour range', () => {
     renderLog([makeProblem({ id: 'a', colorGrade: 'Napakka' })]);
-    expect(screen.getByText(/Color: 6a\+-6b\+/)).toBeInTheDocument();
+    expect(screen.getByText('6a+-6b+')).toBeInTheDocument();
     expect(screen.queryByText(/Napakka/)).not.toBeInTheDocument();
   });
 
   it('row buttons have visible labels and no flash button', () => {
     renderLog([makeProblem({ id: 'a', frenchGrade: '6b', attempts: [attempt] })]);
-    expect(screen.getByTestId('attempt-button')).toHaveTextContent('Attempt (1)');
+    expect(screen.getByTestId('attempt-button')).toHaveTextContent('Attempt');
     expect(screen.getByTestId('send-button')).toHaveTextContent('Send');
     expect(screen.queryByTestId('flash-button')).not.toBeInTheDocument();
   });
@@ -180,30 +207,193 @@ describe('QuickLog rows', () => {
     expect(onAttempt).toHaveBeenCalledWith('a', AttemptType.SEND);
   });
 
-  it('Send is disabled once sent or flashed', () => {
-    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', flash: true })]);
-    expect(screen.getByTestId('send-button')).toBeDisabled();
-  });
-
-  it('attempt disabled and counts the flash after a flash', () => {
-    const flashAttempt = { ...attempt, type: AttemptType.FLASH };
-    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', flash: true, attempts: [flashAttempt] })]);
-    expect(screen.getByTestId('attempt-button')).toBeDisabled();
-    expect(screen.getByTestId('attempt-button')).toHaveTextContent('Attempt (1)');
-  });
-
-  it('attempt counts the send after two attempts and is disabled', () => {
-    const sendAttempt = { ...attempt, type: AttemptType.SEND };
+  it('attempt button shows the count as a badge', () => {
     renderLog([
+      makeProblem({ id: 'a', name: 'A', createdAt: '2025-01-02T10:00:00.000Z' }),
       makeProblem({
-        id: 'a',
-        frenchGrade: '6b',
-        send: true,
-        attempts: [attempt, { ...attempt, id: 'y' }, sendAttempt],
+        id: 'b',
+        name: 'B',
+        createdAt: '2025-01-02T11:00:00.000Z',
+        attempts: [attempt, { ...attempt, id: 'y' }],
       }),
     ]);
-    expect(screen.getByTestId('attempt-button')).toHaveTextContent('Attempt (3)');
-    expect(screen.getByTestId('attempt-button')).toBeDisabled();
+    const [second, first] = screen.getAllByTestId('attempt-button');
+    expect(second).toHaveTextContent(/^Attempt2$/);
+    expect(second).toHaveAccessibleName('Attempt, 2 attempts');
+    expect(first).toHaveTextContent(/^Attempt0$/);
+    expect(first).toHaveAccessibleName('Attempt, 0 attempts');
+  });
+
+  it('a sent chip shows the attempt count', () => {
+    renderLog([
+      makeProblem({ id: 'a', frenchGrade: '6b', send: true, attempts: [attempt] }),
+      makeProblem({
+        id: 'b',
+        frenchGrade: '6a',
+        flash: true,
+        attempts: [attempt, { ...attempt, id: 'y' }],
+      }),
+    ]);
+    expect(screen.getByText('Sent · 1')).toBeInTheDocument();
+    expect(screen.getByText('Flashed')).toBeInTheDocument();
+    expect(screen.queryByText(/Completed/)).not.toBeInTheDocument();
+  });
+
+  it('the grade shows on the title row without a prefix', () => {
+    renderLog([makeProblem({ id: 'a', name: 'Roof', frenchGrade: '6b', send: true })]);
+    const grade = screen.getByText('6b');
+    expect(grade.parentElement?.parentElement).toBe(screen.getByText('Roof').parentElement);
+    expect(screen.queryByText(/French Grade|Color:/)).not.toBeInTheDocument();
+  });
+
+  it('the flashed star uses the secondary colour', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', flash: true })]);
+    const icon = screen.getByText('Flashed').parentElement?.querySelector('.MuiChip-icon');
+    expect(icon).not.toBeNull();
+    expect(icon).toHaveStyle({ color: createTheme().palette.secondary.main });
+  });
+
+  it('the grade comes before the name and the chip sits with delete', () => {
+    renderLog([makeProblem({ id: 'a', name: 'Roof', frenchGrade: '6b', send: true })]);
+    const name = screen.getByText('Roof');
+    const left = name.parentElement;
+    const grade = screen.getByText('6b').parentElement;
+    expect(grade?.parentElement).toBe(left);
+    expect(grade?.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const right = screen.getByText(/^Sent/).closest('.MuiChip-root')?.parentElement;
+    expect(screen.getByRole('button', { name: 'Delete Roof' }).parentElement).toBe(right);
+    expect(right).not.toBe(left);
+  });
+
+  it('a colour grade shows its swatch', () => {
+    renderLog([makeProblem({ id: 'a', colorGrade: 'Napakka' })]);
+    expect(screen.getByTestId('grade-swatch-Napakka')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('6a+-6b+')).toBeInTheDocument();
+  });
+
+  it('a legacy problem with both grades shows both', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', colorGrade: 'Napakka' })]);
+    expect(screen.getByText('6b')).toBeInTheDocument();
+    expect(screen.getByText('6a+-6b+')).toBeInTheDocument();
+  });
+
+  it('attempt is outlined and send is filled', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b' })]);
+    expect(screen.getByTestId('attempt-button')).toHaveClass(
+      'MuiButton-outlined',
+      'MuiButton-colorPrimary',
+    );
+    expect(screen.getByTestId('send-button')).toHaveClass(
+      'MuiButton-contained',
+      'MuiButton-colorSuccess',
+    );
+  });
+
+  it('a sent problem shows Sent and no buttons', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', send: true })]);
+    expect(screen.getByText(/^Sent/)).toBeInTheDocument();
+    expect(screen.queryByTestId('attempt-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
+  });
+
+  it('a flashed problem shows Flashed', () => {
+    renderLog([makeProblem({ id: 'a', frenchGrade: '6b', flash: true })]);
+    expect(screen.getByText('Flashed')).toBeInTheDocument();
+    expect(screen.queryByText(/^Sent/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
+  });
+
+  it('sending swaps the buttons for the label', () => {
+    const p = makeProblem({ id: 'a', frenchGrade: '6b' });
+    const props = {
+      sessionId: 's1',
+      onAddProblem: vi.fn(),
+      onAddAttempt: vi.fn(),
+      onDeleteProblem: vi.fn(),
+    };
+    const { rerender } = render(<QuickLog {...props} problems={[p]} />);
+    expect(screen.getByTestId('send-button')).toBeInTheDocument();
+    rerender(<QuickLog {...props} problems={[{ ...p, send: true }]} />);
+    expect(screen.getByText(/^Sent/)).toBeInTheDocument();
+    expect(screen.queryByTestId('send-button')).not.toBeInTheDocument();
+  });
+
+  it('undo notice shows on a sent card', () => {
+    render(
+      <QuickLog
+        sessionId="s1"
+        problems={[makeProblem({ id: 'a', send: true, frenchGrade: '6b' })]}
+        onAddProblem={vi.fn()}
+        onAddAttempt={vi.fn()}
+        onDeleteProblem={vi.fn()}
+        problemNotice={{ problemId: 'a', message: 'Send logged', severity: 'info' }}
+      />,
+    );
+    expect(screen.getByText(/Send logged/)).toBeInTheDocument();
+  });
+
+  it('lists problems newest first', () => {
+    renderLog([
+      makeProblem({ id: 'a', name: 'Old', createdAt: '2025-01-02T10:00:00.000Z' }),
+      makeProblem({ id: 'b', name: 'New', createdAt: '2025-01-02T12:00:00.000Z' }),
+    ]);
+    const names = screen.getAllByText(/^(Old|New)$/).map((n) => n.textContent);
+    expect(names).toEqual(['New', 'Old']);
+  });
+
+  it('a problem added later renders first', () => {
+    const props = {
+      sessionId: 's1',
+      onAddProblem: vi.fn(),
+      onAddAttempt: vi.fn(),
+      onDeleteProblem: vi.fn(),
+    };
+    const a = makeProblem({ id: 'a', name: 'Old', createdAt: '2025-01-02T10:00:00.000Z' });
+    const b = makeProblem({ id: 'b', name: 'New', createdAt: '2025-01-02T12:00:00.000Z' });
+    const { rerender } = render(<QuickLog {...props} problems={[a]} />);
+    rerender(<QuickLog {...props} problems={[a, b]} />);
+    const names = screen.getAllByText(/^(Old|New)$/).map((n) => n.textContent);
+    expect(names).toEqual(['New', 'Old']);
+  });
+
+  it('completed problems go below active ones', () => {
+    renderLog([
+      makeProblem({ id: 'a', name: 'DoneNew', send: true, createdAt: '2025-01-02T12:00:00.000Z' }),
+      makeProblem({ id: 'b', name: 'ActiveOld', createdAt: '2025-01-02T10:00:00.000Z' }),
+      makeProblem({
+        id: 'c',
+        name: 'FlashNew',
+        flash: true,
+        createdAt: '2025-01-02T13:00:00.000Z',
+      }),
+    ]);
+    const names = screen.getAllByText(/^(DoneNew|ActiveOld|FlashNew)$/).map((n) => n.textContent);
+    expect(names).toEqual(['ActiveOld', 'FlashNew', 'DoneNew']);
+  });
+
+  it('completed problems keep added order among themselves', () => {
+    renderLog([
+      makeProblem({ id: 'a', name: 'First', send: true, createdAt: '2025-01-02T10:00:00.000Z' }),
+      makeProblem({ id: 'b', name: 'Second', flash: true, createdAt: '2025-01-02T12:00:00.000Z' }),
+    ]);
+    const names = screen.getAllByText(/^(First|Second)$/).map((n) => n.textContent);
+    expect(names).toEqual(['Second', 'First']);
+  });
+
+  it('delete calls onDeleteProblem without a dialog', () => {
+    const onDeleteProblem = vi.fn();
+    render(
+      <QuickLog
+        sessionId="s1"
+        problems={[makeProblem({ id: 'a', name: 'Crimpy', send: true })]}
+        onAddProblem={vi.fn()}
+        onAddAttempt={vi.fn()}
+        onDeleteProblem={onDeleteProblem}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Crimpy' }));
+    expect(onDeleteProblem).toHaveBeenCalledWith('a');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('no one-tap add button', () => {

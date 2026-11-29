@@ -60,4 +60,28 @@ describe('GradePicker', () => {
     await user.click(chip);
     expect(onColorGradeChange).toHaveBeenCalledWith('');
   });
+
+  it('picking a French grade clears the colour', async () => {
+    const user = userEvent.setup();
+    const { onFrenchGradeChange, onColorGradeChange } = setup('', 'Helppo');
+    await user.click(screen.getByRole('button', { name: '6a' }));
+    expect(onFrenchGradeChange).toHaveBeenCalledWith('6a');
+    expect(onColorGradeChange).toHaveBeenCalledWith('');
+  });
+
+  it('picking a colour clears the French grade', async () => {
+    const user = userEvent.setup();
+    const { onFrenchGradeChange, onColorGradeChange } = setup('6a', '');
+    await user.click(screen.getByRole('button', { name: '4+-5' }));
+    expect(onColorGradeChange).toHaveBeenCalledWith('Helppo');
+    expect(onFrenchGradeChange).toHaveBeenCalledWith('');
+  });
+
+  it('deselecting a chip does not call the other callback', async () => {
+    const user = userEvent.setup();
+    const { onFrenchGradeChange, onColorGradeChange } = setup('6a', '');
+    await user.click(screen.getByRole('button', { name: '6a' }));
+    expect(onFrenchGradeChange).toHaveBeenCalledWith('');
+    expect(onColorGradeChange).not.toHaveBeenCalled();
+  });
 });

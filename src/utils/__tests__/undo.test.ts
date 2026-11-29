@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { removeProblem, replaceProblem } from '../undo';
+import { insertProblem, removeProblem, replaceProblem } from '../undo';
 import type { SessionProblem } from '../../types';
 
 const make = (id: string, name = id): SessionProblem => ({
@@ -34,5 +34,19 @@ describe('undo helpers', () => {
     expect(result).toEqual([a, c]);
     expect(list).toHaveLength(3);
     expect(removeProblem(list, 'zzz')).toEqual(list);
+  });
+
+  it('insertProblem puts the problem back at its index', () => {
+    const a = make('a');
+    const c = make('c');
+    const b = make('b');
+    const list = [a, c];
+    expect(insertProblem(list, b, 1)).toEqual([a, b, c]);
+    expect(list).toHaveLength(2);
+  });
+
+  it('insertProblem appends when the index is past the end', () => {
+    const a = make('a');
+    expect(insertProblem([a], make('b'), 5)).toEqual([a, make('b')]);
   });
 });
