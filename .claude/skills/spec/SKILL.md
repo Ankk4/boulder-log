@@ -25,6 +25,7 @@ Use only if the change touches ≤ 3 source files and the expected behavior is o
 ### Phase 2: Draft spec
 - Write `spec.md` from the template with `status: draft`. Every requirement has an ID and a pass/fail check. UI/audio behavior gets a `manual:` check.
 - Run each command-style `_Check:_` once while drafting, on the local Node and with CI's in mind (`.github/workflows/ci.yml`). Greps must not match the wrong thing: anchor test modifiers on the runner (`\b(it|test|describe)\.(skip|only)\(`), and exclude `specs/` from branch-diff greps (`git diff master...HEAD -- . ':!specs'`).
+- Text the spec asks to be written (doc comments, helper text) must not match the spec's own grep checks; run the checks against that planned text too.
 - Layout, size and visual choices get a `manual:` check (tests can't see layout); don't pin values the user didn't choose.
 - A state-transition check drives the transition mid-flow, not only the state on mount.
 - Pick `commitment`: `spec-anchored` for core features you'll keep evolving, `spec-first` for one-off changes.
