@@ -1058,21 +1058,29 @@ describe('Session Page', () => {
 
     it('deleted row shows where the card was', async () => {
       setupDelete();
-      const other: SessionProblem = { ...mockProblem, id: '2', name: 'Other' };
-      const both = {
-        ...sessionWithProblem,
-        problems: [prev, other],
+      // Newest first: Newer, then the deleted problem, then Older.
+      const newer: SessionProblem = {
+        ...mockProblem,
+        id: '2',
+        name: 'Newer',
+        createdAt: '2999-01-01T00:00:00.000Z',
       };
-      vi.mocked(useCurrentSession).mockReturnValue(both);
+      const older: SessionProblem = {
+        ...mockProblem,
+        id: '3',
+        name: 'Older',
+        createdAt: '2000-01-01T00:00:00.000Z',
+      };
+      vi.mocked(useCurrentSession).mockReturnValue({
+        ...sessionWithProblem,
+        problems: [older, prev, newer],
+      });
       render(ui());
       fireEvent.click(screen.getByRole('button', { name: 'Delete Test Problem' }));
 
       const row = (await screen.findByText('Problem deleted')).closest('li');
-      expect(row).not.toBeNull();
-      const items = screen.getAllByRole('listitem');
-      expect(items.indexOf(row as HTMLElement)).toBeGreaterThanOrEqual(0);
-      expect(row?.nextElementSibling ?? row?.previousElementSibling).not.toBeNull();
-      expect(screen.getByText('Other')).toBeInTheDocument();
+      expect(row?.previousElementSibling).toHaveTextContent('Newer');
+      expect(row?.nextElementSibling).toHaveTextContent('Older');
       expect(screen.queryByText('Test Problem')).not.toBeInTheDocument();
     });
 
