@@ -50,6 +50,7 @@ The main session (Opus) plans; Sonnet subagents in `.claude/agents/` execute. Ru
 - `implementer` does one task and never commits. `reviewer` is read-only and returns PASS/FAIL. `researcher` writes only to `research/`.
 - `research/` is a separate **private** repo, gitignored here. This repo is public: link research notes by path, never paste competitor detail into specs, commits or PRs.
 - `/run-spec <feature> --draft-pr` pushes the branch and opens a draft PR via `.claude/hooks/lib/open-pr.mjs`, only when every task passed. Without the flag nothing is pushed. In claude-box without a GitHub token (the normal case) it only runs the checks and leaves the PR text for the user, who pushes from the host (Alt-u).
+- `/loop /run-stack` builds every `status: approved` spec in approval order, one per iteration. Each `feature/<f>` branches from the previous one, and its PR is queued in `.git/claude-box-stack.json` (`/run-spec … --base <prev> --queue-pr`); nothing is pushed. The loop stops at the first spec that fails. Then `/ship-stack` hands off one PR at a time in build order (Alt-u each), and it refuses until the previous branch is on origin. Merge bottom-up. The host's `tx ship` must honor the handoff's `base`, or the stacked PRs target master.
 - In claude-box, `research/` shows up empty and read-only unless the box was started with `--with-private`.
 
 ### Which box does what
@@ -60,7 +61,7 @@ The user runs up to three claude-box agents, all in the main checkout (worktrees
 | --- | --- | --- | --- |
 | research | `claude-box --web --with-private` | `/research` | specs or app code |
 | planner | `claude-box --with-private` | `/spec` | app code, `/run-spec` |
-| builder | `claude-box` | `/run-spec`, fixes | reads `research/` |
+| builder | `claude-box` | `/run-spec`, `/loop /run-stack`, `/ship-stack`, fixes | reads `research/` |
 
 - Your box: `$CLAUDE_BOX_MODE` is `web` for research; an empty `research/` means you're the builder.
 - If the user asks for something that belongs to another role, say which tab and command to use instead of working around it. Example: `/spec` with an empty `research/` → "run this in the planner (`claude-box --with-private`)".
