@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import PreSessionForm from '../PreSessionForm';
 import { LIMITS } from '../../utils/validation';
+import { SESSION_TYPES } from '../../utils/sessionTypes';
+import type { SessionTypeId } from '../../utils/sessionTypes';
 import type { PreSessionData } from '../../types';
 
 const empty: PreSessionData = { goals: [], additionalNotes: '' };
@@ -130,6 +132,50 @@ describe('PreSessionForm', () => {
     expect(screen.queryByText('Last time: work on')).not.toBeInTheDocument();
     render(<Harness lastWorkOn={[]} />);
     expect(screen.queryByText('Last time: work on')).not.toBeInTheDocument();
+  });
+
+  it('shows the session type chips', () => {
+    render(
+      <PreSessionForm
+        onChange={vi.fn<(d: PreSessionData) => void>()}
+        sessionType="training"
+        onSessionTypeChange={vi.fn<(t: SessionTypeId) => void>()}
+      />,
+    );
+    const group = screen.getByRole('group', { name: 'Session type' });
+    for (const t of SESSION_TYPES) {
+      expect(within(group).getByRole('button', { name: t.label })).toBeInTheDocument();
+    }
+    expect(within(group).getByRole('button', { name: 'Training' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('always has one type selected', async () => {
+    const SessionTypeHarness = () => {
+      const [type, setType] = useState<SessionTypeId>('bouldering');
+      return (
+        <PreSessionForm
+          onChange={vi.fn<(d: PreSessionData) => void>()}
+          sessionType={type}
+          onSessionTypeChange={setType}
+        />
+      );
+    };
+    render(<SessionTypeHarness />);
+    const pressed = () =>
+      screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent);
+    expect(pressed()).toEqual(['Bouldering']);
+    await userEvent.click(screen.getByRole('button', { name: 'Bouldering' }));
+    expect(pressed()).toEqual(['Bouldering']);
+    await userEvent.click(screen.getByRole('button', { name: 'Competition' }));
+    expect(pressed()).toEqual(['Competition']);
+  });
+
+  it('hides the type chips without type props', () => {
+    render(<Harness />);
+    expect(screen.queryByText('Session type')).not.toBeInTheDocument();
   });
 
   it('works uncontrolled when no value is given', async () => {
