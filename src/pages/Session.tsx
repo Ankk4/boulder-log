@@ -9,7 +9,7 @@ import type { Notice } from '../components/InlineNotice';
 import SessionWrapUp from '../components/SessionWrapUp';
 import type { Session, SessionProblem, PreSessionData, PostSessionReview } from '../types';
 import { AttemptType } from '../types';
-import { db, useCurrentSession, useLatestEndedSession } from '../db';
+import { db, useCurrentSession, useLatestEndedSession, useProjects } from '../db';
 import { requestPersistentStorage } from '../utils/storage';
 import { insertProblem, removeProblem, replaceProblem } from '../utils/undo';
 import { newId } from '../utils/id';
@@ -62,6 +62,10 @@ const SAVE_ERROR_MESSAGE = "Couldn't save. Try again.";
 const SessionPage = () => {
   const currentSession = useCurrentSession();
   const latestEnded = useLatestEndedSession();
+  const projects = useProjects();
+  const openProjects = (projects ?? []).filter(
+    (p) => p.status === 'wishlist' || p.status === 'projecting',
+  );
   const [preSessionData, setPreSessionData] = useState<PreSessionData>(defaultPreSessionData);
   const [chosenType, setChosenType] = useState<SessionTypeId | null>(null);
   const sessionType = chosenType ?? defaultSessionType(latestEnded ? [latestEnded] : []);
@@ -328,7 +332,22 @@ const SessionPage = () => {
         };
         await db.sessions.put(updatedSession);
         const sessionId = currentSession.id;
+        const wishlisted = newProblem.projectId
+          ? projects?.find((p) => p.id === newProblem.projectId && p.status === 'wishlist')
+          : undefined;
+        if (wishlisted) {
+          await db.projects.update(wishlisted.id, {
+            status: 'projecting',
+            updatedAt: new Date().toISOString(),
+          });
+        }
         showFeedback({ kind: 'problem', id: newProblem.id }, 'Problem added', 'info', async () => {
+          if (wishlisted) {
+            await db.projects.update(wishlisted.id, {
+              status: 'wishlist',
+              updatedAt: wishlisted.updatedAt,
+            });
+          }
           await db.problems.delete(newProblem.id);
           const current = await db.sessions.get(sessionId);
           if (current) {
@@ -410,6 +429,25 @@ const SessionPage = () => {
       }
     } else {
       console.error('No active session found');
+    }
+  };
+
+  const handleMarkProjectSent = async (projectId: string) => {
+    const project = projects?.find((p) => p.id === projectId);
+    const row = currentSession?.problems.find((p) => p.projectId === projectId);
+    if (!project || !row) return;
+    const target: FeedbackTarget = { kind: 'problem', id: row.id };
+    try {
+      await db.projects.update(projectId, { status: 'sent', updatedAt: new Date().toISOString() });
+      showFeedback(target, 'Project marked sent', 'info', async () => {
+        await db.projects.update(projectId, {
+          status: project.status,
+          updatedAt: project.updatedAt,
+        });
+      });
+    } catch (error) {
+      console.error('Error marking project sent:', error);
+      showSaveError(target);
     }
   };
 
@@ -543,6 +581,10 @@ const SessionPage = () => {
                   problemNotice={problemNotice}
                   addNotice={addNotice}
                   deletedNotice={deletedNotice}
+                  projects={openProjects}
+                  onMarkProjectSent={(projectId) => {
+                    void handleMarkProjectSent(projectId);
+                  }}
                 />
                 <Stack direction="row" sx={{ mt: 2, gap: 1 }}>
                   <Button

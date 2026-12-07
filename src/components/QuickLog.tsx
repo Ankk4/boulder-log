@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Autocomplete,
   Box,
   Button,
   Dialog,
@@ -31,7 +32,7 @@ import { useProblemsAtGrade } from '../db/index';
 import { colorGrades, colorRange } from '../utils/grades';
 import { autoName, gradeLabel, lastUsedGrades, summarizeLastTime } from '../utils/problemDefaults';
 import { AttemptType } from '../types';
-import type { SessionProblem } from '../types';
+import type { Project, SessionProblem } from '../types';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { LIMITS, sanitizeGrade, sanitizeProblemName } from '../utils/validation';
 
@@ -44,11 +45,16 @@ interface QuickLogProps {
   problemNotice?: Notice & { problemId: string };
   addNotice?: Notice;
   deletedNotice?: Notice & { problem: SessionProblem };
+  /** Open (wishlist or projecting) projects. */
+  projects: Project[];
+  onMarkProjectSent: (projectId: string) => void;
 }
 
 const QuickLog = ({
   sessionId,
   problems,
+  projects,
+  onMarkProjectSent,
   onAddProblem,
   onAddAttempt,
   onDeleteProblem,
@@ -60,8 +66,20 @@ const QuickLog = ({
   const [newProblemName, setNewProblemName] = useState('');
   const [newFrenchGrade, setNewFrenchGrade] = useState('');
   const [newColorGrade, setNewColorGrade] = useState('');
+  const [pickedProject, setPickedProject] = useState<Project | null>(null);
+  // A fresh object per request, so asking for the same row twice runs the effect twice.
+  const [focusRequest, setFocusRequest] = useState<{ id: string } | null>(null);
+  const rowRefs = useRef(new Map<string, HTMLElement>());
 
   const { reduce } = useReducedMotion();
+  useEffect(() => {
+    if (!focusRequest) return;
+    const row = rowRefs.current.get(focusRequest.id);
+    if (row) {
+      row.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+      row.focus();
+    }
+  }, [focusRequest, reduce]);
   // The in-app setting decides, not the library's own OS check.
   const [listRef, setListAnimated] = useAutoAnimate<HTMLUListElement>({
     disrespectUserMotionPreference: true,
@@ -79,7 +97,22 @@ const QuickLog = ({
     setNewFrenchGrade(french);
     setNewColorGrade(french ? '' : (last?.colorGrade ?? ''));
     setNewProblemName('');
+    setPickedProject(null);
     setIsAddingProblem(true);
+  };
+
+  const pickProject = (project: Project | null) => {
+    setPickedProject(project);
+    if (!project) return;
+    const existing = problems.find((p) => p.projectId === project.id);
+    if (existing) {
+      setIsAddingProblem(false);
+      setFocusRequest({ id: existing.id });
+      return;
+    }
+    setNewProblemName(project.name);
+    setNewFrenchGrade(project.frenchGrade);
+    setNewColorGrade(project.frenchGrade ? '' : project.colorGrade);
   };
 
   const last = lastUsedGrades(problems);
@@ -112,6 +145,7 @@ const QuickLog = ({
         createdAt: new Date().toISOString(),
         flash: false,
         send: false,
+        ...(pickedProject && { projectId: pickedProject.id }),
       });
 
       setNewProblemName('');
@@ -175,6 +209,11 @@ const QuickLog = ({
             return (
               <Paper
                 key={problem.id}
+                tabIndex={-1}
+                ref={(el: HTMLDivElement | null) => {
+                  if (el) rowRefs.current.set(problem.id, el);
+                  else rowRefs.current.delete(problem.id);
+                }}
                 sx={(theme) => ({
                   mb: 2,
                   p: 1.5,
@@ -315,6 +354,19 @@ const QuickLog = ({
                     </Button>
                   </Stack>
                 )}
+                {done && problem.projectId && projects.some((p) => p.id === problem.projectId) && (
+                  <Button
+                    variant="outlined"
+                    color="success"
+                    fullWidth
+                    onClick={() => {
+                      if (problem.projectId) onMarkProjectSent(problem.projectId);
+                    }}
+                    sx={{ minHeight: 48, mt: 1 }}
+                  >
+                    Mark project sent
+                  </Button>
+                )}
                 {problemNotice?.problemId === problem.id && <InlineNotice {...problemNotice} />}
               </Paper>
             );
@@ -329,6 +381,20 @@ const QuickLog = ({
       >
         <DialogTitle>Add New Problem</DialogTitle>
         <DialogContent>
+          {projects.length > 0 && (
+            <Autocomplete
+              options={projects}
+              value={pickedProject}
+              getOptionLabel={(p) => `${p.name} (${gradeLabel(p)})`}
+              onChange={(_event, value) => {
+                pickProject(value);
+              }}
+              renderInput={(params) => (
+                <TextField {...params} margin="dense" label="Log a project" />
+              )}
+              sx={{ mb: 2 }}
+            />
+          )}
           <TextField
             margin="dense"
             label="Problem Name"

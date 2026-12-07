@@ -3,7 +3,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { createTheme } from '@mui/material';
 import QuickLog from '../QuickLog';
 import { AppThemeProvider } from '../../theme/AppThemeProvider';
-import type { SessionProblem } from '../../types';
+import type { Project, SessionProblem } from '../../types';
 import { AttemptType } from '../../types';
 import { useProblemsAtGrade } from '../../db/index';
 
@@ -42,6 +42,8 @@ const renderLog = (problems: SessionProblem[] = [], onAddProblem = vi.fn()) => {
       onAddProblem={onAddProblem}
       onAddAttempt={vi.fn()}
       onDeleteProblem={vi.fn()}
+      projects={[]}
+      onMarkProjectSent={vi.fn()}
     />,
   );
   return onAddProblem;
@@ -56,6 +58,8 @@ const renderWithAttemptSpy = (problems: SessionProblem[]) => {
       onAddProblem={vi.fn()}
       onAddAttempt={onAddAttempt}
       onDeleteProblem={vi.fn()}
+      projects={[]}
+      onMarkProjectSent={vi.fn()}
     />,
   );
   return onAddAttempt;
@@ -319,6 +323,8 @@ describe('QuickLog rows', () => {
       onAddProblem: vi.fn(),
       onAddAttempt: vi.fn(),
       onDeleteProblem: vi.fn(),
+      projects: [] as Project[],
+      onMarkProjectSent: vi.fn(),
     };
     const { rerender } = render(<QuickLog {...props} problems={[p]} />);
     expect(screen.getByTestId('send-button')).toBeInTheDocument();
@@ -335,6 +341,8 @@ describe('QuickLog rows', () => {
         onAddProblem={vi.fn()}
         onAddAttempt={vi.fn()}
         onDeleteProblem={vi.fn()}
+        projects={[]}
+        onMarkProjectSent={vi.fn()}
         problemNotice={{ problemId: 'a', message: 'Send logged', severity: 'info' }}
       />,
     );
@@ -347,6 +355,8 @@ describe('QuickLog rows', () => {
       onAddProblem: vi.fn(),
       onAddAttempt: vi.fn(),
       onDeleteProblem: vi.fn(),
+      projects: [] as Project[],
+      onMarkProjectSent: vi.fn(),
     };
     const newest = makeProblem({ id: 'n', name: 'Newest', createdAt: '2025-01-02T12:00:00.000Z' });
     const oldest = makeProblem({ id: 'o', name: 'Oldest', createdAt: '2025-01-02T08:00:00.000Z' });
@@ -386,6 +396,8 @@ describe('QuickLog rows', () => {
       onAddProblem: vi.fn(),
       onAddAttempt: vi.fn(),
       onDeleteProblem: vi.fn(),
+      projects: [] as Project[],
+      onMarkProjectSent: vi.fn(),
     };
     const a = makeProblem({ id: 'a', name: 'Old', createdAt: '2025-01-02T10:00:00.000Z' });
     const b = makeProblem({ id: 'b', name: 'New', createdAt: '2025-01-02T12:00:00.000Z' });
@@ -428,6 +440,8 @@ describe('QuickLog rows', () => {
         onAddProblem={vi.fn()}
         onAddAttempt={vi.fn()}
         onDeleteProblem={onDeleteProblem}
+        projects={[]}
+        onMarkProjectSent={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Delete Crimpy' }));
@@ -450,6 +464,8 @@ describe('QuickLog rows', () => {
           onAddProblem={vi.fn()}
           onAddAttempt={vi.fn()}
           onDeleteProblem={vi.fn()}
+          projects={[]}
+          onMarkProjectSent={vi.fn()}
         />
       </AppThemeProvider>,
     );
@@ -466,11 +482,109 @@ describe('QuickLog rows', () => {
           onAddProblem={vi.fn()}
           onAddAttempt={vi.fn()}
           onDeleteProblem={vi.fn()}
+          projects={[]}
+          onMarkProjectSent={vi.fn()}
         />
       </AppThemeProvider>,
     );
     expect(setListAnimated).toHaveBeenCalledWith(true);
     expect(setListAnimated).not.toHaveBeenCalledWith(false);
     localStorage.removeItem('matside.reduceMotion');
+  });
+});
+
+describe('QuickLog projects', () => {
+  const project: Project = {
+    id: 'pr1',
+    name: 'Moon',
+    frenchGrade: '7a',
+    colorGrade: '',
+    status: 'projecting',
+    createdAt: '2025-01-01T00:00:00.000Z',
+    updatedAt: '2025-01-01T00:00:00.000Z',
+  };
+
+  const scrollIntoView = vi.fn<(options?: ScrollIntoViewOptions) => void>();
+
+  beforeEach(() => {
+    mockHistory.mockReset();
+    mockHistory.mockReturnValue([]);
+    scrollIntoView.mockReset();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  const renderProjects = (
+    problems: SessionProblem[] = [],
+    projects: Project[] = [project],
+    handlers: {
+      onAddProblem?: (p: Omit<SessionProblem, 'id' | 'attempts'>) => void;
+      onMarkProjectSent?: (id: string) => void;
+    } = {},
+  ) =>
+    render(
+      <QuickLog
+        sessionId="s1"
+        problems={problems}
+        onAddProblem={handlers.onAddProblem ?? vi.fn()}
+        onAddAttempt={vi.fn()}
+        onDeleteProblem={vi.fn()}
+        projects={projects}
+        onMarkProjectSent={handlers.onMarkProjectSent ?? vi.fn()}
+      />,
+    );
+
+  const pick = (dialog: HTMLElement, name: string) => {
+    const input = within(dialog).getByRole('combobox', { name: 'Log a project' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.click(screen.getByRole('option', { name: new RegExp(name) }));
+  };
+
+  it('logs a project', () => {
+    const onAddProblem = vi.fn<(p: Omit<SessionProblem, 'id' | 'attempts'>) => void>();
+    renderProjects([], [project], { onAddProblem });
+    const dialog = openDialog();
+    pick(dialog, 'Moon');
+    expect(within(dialog).getByLabelText('Problem Name')).toHaveValue('Moon');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(onAddProblem).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Moon', frenchGrade: '7a', projectId: 'pr1' }),
+    );
+  });
+
+  it('hides the picker with no open projects', () => {
+    renderProjects([], []);
+    const dialog = openDialog();
+    expect(within(dialog).queryByRole('combobox', { name: 'Log a project' })).toBeNull();
+  });
+
+  it('a project logged twice reuses its row', () => {
+    const onAddProblem = vi.fn();
+    renderProjects([makeProblem({ id: 'row1', name: 'Moon', projectId: 'pr1' })], [project], {
+      onAddProblem,
+    });
+    const dialog = openDialog();
+    pick(dialog, 'Moon');
+    expect(onAddProblem).not.toHaveBeenCalled();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(document.activeElement?.textContent).toContain('Moon');
+  });
+
+  it('offers mark sent on a project send', () => {
+    const onMarkProjectSent = vi.fn<(id: string) => void>();
+    renderProjects([makeProblem({ id: 'row1', projectId: 'pr1', send: true })], [project], {
+      onMarkProjectSent,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Mark project sent' }));
+    expect(onMarkProjectSent).toHaveBeenCalledWith('pr1');
+  });
+
+  it('no mark sent before a send', () => {
+    renderProjects([makeProblem({ id: 'row1', projectId: 'pr1' })]);
+    expect(screen.queryByRole('button', { name: 'Mark project sent' })).toBeNull();
+  });
+
+  it('no mark sent once the project is no longer open', () => {
+    renderProjects([makeProblem({ id: 'row1', projectId: 'pr1', send: true })], []);
+    expect(screen.queryByRole('button', { name: 'Mark project sent' })).toBeNull();
   });
 });
