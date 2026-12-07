@@ -1399,6 +1399,44 @@ describe('Session Page', () => {
       expect(button).toHaveAttribute('aria-pressed', 'false');
     });
 
+    it('wrap-up previews the load', () => {
+      const start = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      vi.mocked(useCurrentSession).mockReturnValue({ ...mockSession, startTime: start });
+      render(ui());
+      finish();
+
+      expect(screen.queryByText(/^Load /)).not.toBeInTheDocument();
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'RPE' })).getByRole('button', { name: '5' }),
+      );
+      expect(screen.getByText('Load 300 (RPE 5 × 60 min)')).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Minutes for load'), { target: { value: '45' } });
+      expect(screen.getByText('Load 225 (RPE 5 × 45 min)')).toBeInTheDocument();
+    });
+
+    it('duration override changes the saved duration only', async () => {
+      const start = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+      vi.mocked(useCurrentSession).mockReturnValue({ ...mockSession, startTime: start });
+      mockDb.sessions.put.mockResolvedValue(1);
+      render(ui());
+      finish();
+
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'RPE' })).getByRole('button', { name: '6' }),
+      );
+      fireEvent.change(screen.getByLabelText('Minutes for load'), { target: { value: '75' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save & end' }));
+
+      await waitFor(() => {
+        expect(mockDb.sessions.put).toHaveBeenCalledWith(
+          expect.objectContaining({ startTime: start, duration: 75 }),
+        );
+      });
+      expect(mockDb.sessions.put).toHaveBeenCalledWith(
+        expect.objectContaining({ endTime: expect.not.stringMatching(start) as string }),
+      );
+    });
+
     it('shows no goal checkbox when the session has no goals', () => {
       vi.mocked(useCurrentSession).mockReturnValue(mockSession);
       render(ui());
