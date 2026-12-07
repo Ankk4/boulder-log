@@ -6,9 +6,18 @@ interface RatingPickerProps {
   onChange: (next: number | null) => void;
   min?: number;
   max?: number;
+  anchors?: Partial<Record<number, string>>;
 }
 
-const RatingPicker = ({ label, value, onChange, min = 1, max = 10 }: RatingPickerProps) => {
+const RatingPicker = ({
+  label,
+  value,
+  onChange,
+  min = 1,
+  max = 10,
+  anchors,
+}: RatingPickerProps) => {
+  const anchor = value === null ? undefined : anchors?.[value];
   const ratings = Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => min + i);
   return (
     <Box sx={{ mb: 2 }}>
@@ -31,6 +40,11 @@ const RatingPicker = ({ label, value, onChange, min = 1, max = 10 }: RatingPicke
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
+      {anchor && (
+        <Typography variant="body2" color="text.secondary">
+          {anchor}
+        </Typography>
+      )}
     </Box>
   );
 };

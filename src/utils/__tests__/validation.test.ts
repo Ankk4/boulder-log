@@ -43,6 +43,15 @@ describe('validation helpers', () => {
 describe('sanitizePostSessionReview', () => {
   const base = { rpe: null, energyAfter: null, accomplishments: [], workOn: [], achievedGoals: [] };
 
+  it('keeps rpe 0', () => {
+    expect(sanitizePostSessionReview({ ...base, rpe: 0 }, 0).rpe).toBe(0);
+    expect(sanitizePostSessionReview({ ...base, rpe: -3 }, 0).rpe).toBe(0);
+  });
+
+  it('energy after still clamps to 1', () => {
+    expect(sanitizePostSessionReview({ ...base, energyAfter: 0 }, 0).energyAfter).toBe(1);
+  });
+
   it('clamps and rounds ratings', () => {
     const result = sanitizePostSessionReview({ ...base, rpe: 14, energyAfter: 0.2 }, 0);
     expect(result.rpe).toBe(10);

@@ -18,6 +18,17 @@ interface PostSessionReviewProps {
   onChange: (next: PostSessionReviewData) => void;
 }
 
+const RPE_ANCHORS: Partial<Record<number, string>> = {
+  0: 'Rest',
+  1: 'Very easy',
+  2: 'Easy',
+  3: 'Moderate',
+  4: 'Somewhat hard',
+  5: 'Hard',
+  7: 'Very hard',
+  10: 'Maximal',
+};
+
 const ItemList = ({
   title,
   addLabel,
@@ -89,6 +100,8 @@ const PostSessionReview = ({ value, goals, onChange }: PostSessionReviewProps) =
     <RatingPicker
       label="RPE"
       value={value.rpe}
+      min={0}
+      anchors={RPE_ANCHORS}
       onChange={(rpe) => {
         onChange({ ...value, rpe });
       }}
