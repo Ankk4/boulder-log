@@ -1,10 +1,35 @@
-import { Button, Paper, Stack, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Button, Link, Paper, Stack, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 import QuickStatsCard from '../components/QuickStatsCard';
 import PageHeader from '../components/PageHeader';
-import { useCurrentSession } from '../db';
+import SessionCalendar from '../components/SessionCalendar';
+import { useCurrentSession, useSessionsSince } from '../db';
+import { monthGrid } from '../utils/weekly';
 
-const PLACEHOLDERS = ['Calendar', 'Streak'];
+const PLACEHOLDERS = ['Streak'];
+
+function CalendarCard() {
+  const [now] = useState(() => new Date());
+  const firstDay = monthGrid(now.getFullYear(), now.getMonth())[0]?.[0] ?? now;
+  const sessions = useSessionsSince(firstDay.toISOString());
+
+  return (
+    <Paper sx={{ p: 2 }}>
+      <Typography variant="h6" component="h3">
+        Calendar
+      </Typography>
+      {sessions !== undefined && (
+        <>
+          <SessionCalendar sessions={sessions} now={now} month={now} compact />
+          <Link component={RouterLink} to="/history?layout=calendar">
+            Open calendar
+          </Link>
+        </>
+      )}
+    </Paper>
+  );
+}
 
 export default function Overview() {
   const session = useCurrentSession();
@@ -20,6 +45,7 @@ export default function Overview() {
             </Button>
           </Paper>
         )}
+        <CalendarCard />
         {PLACEHOLDERS.map((title) => (
           <Paper key={title} sx={{ p: 2 }}>
             <Typography variant="h6" component="h3">

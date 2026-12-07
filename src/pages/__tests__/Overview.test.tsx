@@ -65,7 +65,7 @@ describe('Overview', () => {
   it('renders no session card while loading', () => {
     vi.mocked(useCurrentSession).mockReturnValue(undefined);
     renderOverview();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /session$/ })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
   });
 
@@ -75,12 +75,34 @@ describe('Overview', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/session');
   });
 
-  it('calendar and streak placeholders remain', () => {
+  it('only the streak placeholder remains', () => {
     renderOverview();
-    for (const name of ['Calendar', 'Streak']) {
-      expect(screen.getByRole('heading', { level: 3, name })).toBeInTheDocument();
-    }
-    expect(screen.getAllByText('Coming soon')).toHaveLength(2);
+    expect(screen.getByRole('heading', { level: 3, name: 'Streak' })).toBeInTheDocument();
+    expect(screen.getAllByText('Coming soon')).toHaveLength(1);
+  });
+
+  it('shows the calendar card', () => {
+    renderOverview();
+    expect(screen.getByRole('heading', { level: 3, name: 'Calendar' })).toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Next month' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('week-line')).not.toBeInTheDocument();
+  });
+
+  it('links to the full calendar', () => {
+    renderOverview();
+    expect(screen.getByRole('link', { name: 'Open calendar' })).toHaveAttribute(
+      'href',
+      '/history?layout=calendar',
+    );
+  });
+
+  it('calendar card shows only its title while loading', () => {
+    vi.mocked(useSessionsSince).mockReturnValue(undefined);
+    renderOverview();
+    expect(screen.getByRole('heading', { level: 3, name: 'Calendar' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open calendar' })).not.toBeInTheDocument();
   });
 
   it('quick stats replaces its placeholder', () => {
