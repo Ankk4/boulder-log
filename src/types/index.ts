@@ -59,6 +59,23 @@ export interface Project {
   updatedAt: string;
 }
 
+type StrengthProtocol = 'max-hang-5s';
+type Grip = 'half-crimp' | 'open' | 'full-crimp';
+type Hands = 'two' | 'one-left' | 'one-right';
+
+export interface StrengthTest {
+  id: string;
+  testedAt: string;
+  protocol: StrengthProtocol;
+  edgeMm: number;
+  grip: Grip;
+  bodyweightKg: number;
+  /** Negative means assisted. */
+  addedKg: number;
+  hands: Hands;
+  notes?: string;
+}
+
 export enum AttemptType {
   ATTEMPT = 'attempt',
   FLASH = 'flash',
