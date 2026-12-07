@@ -3,6 +3,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import App from '../App';
 import type {
   db,
+  useCompletedProblems,
   useCurrentSession,
   useIntervalWorkouts,
   useLatestEndedSession,
@@ -29,6 +30,7 @@ vi.mock('../db/index', () => ({
   useIntervalWorkouts: vi.fn<typeof useIntervalWorkouts>().mockReturnValue([]),
   useRecentIntervalRuns: vi.fn<typeof useRecentIntervalRuns>().mockReturnValue([]),
   useSessionsSince: vi.fn<typeof useSessionsSince>().mockReturnValue([]),
+  useCompletedProblems: vi.fn<typeof useCompletedProblems>().mockReturnValue([]),
 }));
 
 vi.mock('../components/DataCard', () => ({ default: () => <div>DataCard stub</div> }));

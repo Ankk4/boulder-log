@@ -3,13 +3,25 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import Overview from '../Overview';
-import { useCurrentSession, useSessionsSince } from '../../db/index';
-import type { Session } from '../../types';
+import { useCompletedProblems, useCurrentSession, useSessionsSince } from '../../db/index';
+import type { Session, SessionProblem } from '../../types';
 
 vi.mock('../../db/index', () => ({
   useCurrentSession: vi.fn<typeof useCurrentSession>(),
   useSessionsSince: vi.fn<typeof useSessionsSince>(),
+  useCompletedProblems: vi.fn<typeof useCompletedProblems>(),
 }));
+
+const problem: SessionProblem = {
+  id: 'p1',
+  name: 'P',
+  frenchGrade: '6c',
+  colorGrade: '',
+  attempts: [],
+  flash: true,
+  sessionId: 'sess-9',
+  createdAt: '2025-03-04T10:00:00.000Z',
+};
 
 const Path = () => <div data-testid="path">{useLocation().pathname}</div>;
 
@@ -43,6 +55,35 @@ describe('Overview', () => {
   beforeEach(() => {
     vi.mocked(useCurrentSession).mockReturnValue(null);
     vi.mocked(useSessionsSince).mockReturnValue([]);
+    vi.mocked(useCompletedProblems).mockReturnValue([]);
+  });
+
+  it('shows personal bests', () => {
+    vi.mocked(useCompletedProblems).mockReturnValue([problem]);
+    renderOverview();
+    expect(screen.getByRole('heading', { level: 3, name: 'Personal bests' })).toBeInTheDocument();
+    expect(screen.getByText('French flash: 6c')).toBeInTheDocument();
+    expect(screen.getByText('French send: 6c')).toBeInTheDocument();
+  });
+
+  it('links a best to its session', () => {
+    vi.mocked(useCompletedProblems).mockReturnValue([problem]);
+    renderOverview();
+    expect(screen.getByRole('link', { name: /French flash: 6c/ })).toHaveAttribute(
+      'href',
+      '/sessions/sess-9',
+    );
+  });
+
+  it('hides the card without bests', () => {
+    renderOverview();
+    expect(screen.queryByRole('heading', { name: 'Personal bests' })).not.toBeInTheDocument();
+  });
+
+  it('hides the card while loading', () => {
+    vi.mocked(useCompletedProblems).mockReturnValue(undefined);
+    renderOverview();
+    expect(screen.queryByRole('heading', { name: 'Personal bests' })).not.toBeInTheDocument();
   });
 
   it('shows Start session without an active session', () => {
