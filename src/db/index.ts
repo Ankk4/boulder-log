@@ -51,3 +51,11 @@ export function useCompletedProblems() {
 export function useSessionById(id: string | undefined) {
   return useLiveQuery(async () => (id ? ((await db.sessions.get(id)) ?? null) : null), [id]);
 }
+
+export function useProjects() {
+  return useLiveQuery(() => db.projects.toArray());
+}
+
+export function useProjectProblems() {
+  return useLiveQuery(() => db.problems.where('projectId').above('').toArray());
+}

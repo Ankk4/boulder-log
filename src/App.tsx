@@ -8,6 +8,7 @@ import Session from './pages/Session';
 import SessionDetail from './pages/SessionDetail';
 import Workouts from './pages/Workouts';
 import WorkoutRun from './pages/WorkoutRun';
+import Projects from './pages/Projects';
 import { AppThemeProvider } from './theme/AppThemeProvider';
 
 function App() {
@@ -25,6 +26,7 @@ function App() {
             <Route path="/sessions/:id" element={<SessionDetail />} />
             <Route path="/sessions" element={<Navigate to="/session" replace />} />
             <Route path="/problems" element={<Navigate to="/session" replace />} />
+            <Route path="/projects" element={<Projects />} />
             <Route path="/workouts" element={<Workouts />} />
             <Route path="/workouts/:id/run" element={<WorkoutRun />} />
             <Route path="*" element={<Navigate to="/overview" replace />} />
