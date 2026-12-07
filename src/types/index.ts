@@ -41,7 +41,22 @@ export interface SessionProblem {
   flash?: boolean; // Completed on first attempt
   send?: boolean; // Completed after multiple attempts
   sessionId: string;
+  projectId?: string;
   createdAt: string;
+}
+
+type ProjectStatus = 'wishlist' | 'projecting' | 'sent' | 'shelved';
+
+export interface Project {
+  id: string;
+  name: string;
+  frenchGrade: string;
+  colorGrade: string;
+  status: ProjectStatus;
+  gym?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export enum AttemptType {
