@@ -3,10 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import Overview from '../Overview';
-import { useCompletedProblems, useCurrentSession, useSessionsSince } from '../../db/index';
-import type { Session, SessionProblem } from '../../types';
+import {
+  useCompletedProblems,
+  useCurrentSession,
+  useProjects,
+  useSessionsSince,
+} from '../../db/index';
+import type { Project, Session, SessionProblem } from '../../types';
 
 vi.mock('../../db/index', () => ({
+  useProjects: vi.fn<typeof useProjects>(),
   useCurrentSession: vi.fn<typeof useCurrentSession>(),
   useSessionsSince: vi.fn<typeof useSessionsSince>(),
   useCompletedProblems: vi.fn<typeof useCompletedProblems>(),
@@ -56,6 +62,62 @@ describe('Overview', () => {
     vi.mocked(useCurrentSession).mockReturnValue(null);
     vi.mocked(useSessionsSince).mockReturnValue([]);
     vi.mocked(useCompletedProblems).mockReturnValue([]);
+    vi.mocked(useProjects).mockReturnValue([]);
+  });
+
+  const project = (id: string, status: Project['status'], updatedAt: string): Project => ({
+    id,
+    name: `Name ${id}`,
+    frenchGrade: '7a',
+    colorGrade: '',
+    status,
+    createdAt: '2025-01-01T00:00:00.000Z',
+    updatedAt,
+  });
+
+  it('shows projecting projects', () => {
+    vi.mocked(useProjects).mockReturnValue([
+      project('a', 'projecting', '2025-02-01T00:00:00.000Z'),
+      project('b', 'sent', '2025-03-01T00:00:00.000Z'),
+      project('c', 'projecting', '2025-04-01T00:00:00.000Z'),
+    ]);
+    renderOverview();
+    expect(screen.getByRole('heading', { level: 3, name: 'Projects' })).toBeInTheDocument();
+    expect(screen.getByText('Name a')).toBeInTheDocument();
+    expect(screen.queryByText('Name b')).not.toBeInTheDocument();
+    expect(screen.getAllByText('7a')).toHaveLength(2);
+    const names = screen.getAllByText(/^Name /).map((e) => e.textContent);
+    expect(names).toEqual(['Name c', 'Name a']);
+  });
+
+  it('shows at most five projects', () => {
+    vi.mocked(useProjects).mockReturnValue(
+      ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) =>
+        project(id, 'projecting', `2025-02-0${String(i + 1)}T00:00:00.000Z`),
+      ),
+    );
+    renderOverview();
+    expect(screen.getAllByText(/^Name /)).toHaveLength(5);
+  });
+
+  it('shows an empty line and links to projects', () => {
+    renderOverview();
+    expect(screen.getByText('No projects in progress')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/projects');
+  });
+
+  it('links to projects', () => {
+    vi.mocked(useProjects).mockReturnValue([
+      project('a', 'projecting', '2025-02-01T00:00:00.000Z'),
+    ]);
+    renderOverview();
+    expect(screen.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/projects');
+  });
+
+  it('hides the projects card while loading', () => {
+    vi.mocked(useProjects).mockReturnValue(undefined);
+    renderOverview();
+    expect(screen.queryByRole('heading', { name: 'Projects' })).not.toBeInTheDocument();
   });
 
   it('shows personal bests', () => {
