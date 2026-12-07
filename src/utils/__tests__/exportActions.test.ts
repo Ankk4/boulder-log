@@ -11,6 +11,7 @@ const { mockDb } = vi.hoisted(() => ({
     intervalWorkouts: { toArray: vi.fn<typeof db.intervalWorkouts.toArray>() },
     intervalRuns: { toArray: vi.fn<typeof db.intervalRuns.toArray>() },
     projects: { toArray: vi.fn<typeof db.projects.toArray>() },
+    strengthTests: { toArray: vi.fn<typeof db.strengthTests.toArray>() },
   },
 }));
 
@@ -33,6 +34,7 @@ describe('exportActions', () => {
     mockDb.intervalWorkouts.toArray.mockResolvedValue([]);
     mockDb.intervalRuns.toArray.mockResolvedValue([]);
     mockDb.projects.toArray.mockResolvedValue([]);
+    mockDb.strengthTests.toArray.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -54,7 +56,14 @@ describe('exportActions', () => {
     expect(parsed.format).toBe('matside-backup');
     expect(parsed.version).toBe(1);
     expect(parsed.sessions).toHaveLength(1);
-    for (const key of ['problems', 'attempts', 'intervalWorkouts', 'intervalRuns', 'projects']) {
+    for (const key of [
+      'problems',
+      'attempts',
+      'intervalWorkouts',
+      'intervalRuns',
+      'projects',
+      'strengthTests',
+    ]) {
       expect(parsed[key]).toEqual([]);
     }
   });

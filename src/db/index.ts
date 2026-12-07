@@ -56,6 +56,10 @@ export function useProjects() {
   return useLiveQuery(() => db.projects.toArray());
 }
 
+export function useStrengthTests() {
+  return useLiveQuery(() => db.strengthTests.orderBy('testedAt').reverse().toArray());
+}
+
 export function useProjectProblems() {
   return useLiveQuery(() => db.problems.where('projectId').above('').toArray());
 }

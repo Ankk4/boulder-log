@@ -3,9 +3,9 @@ import { MemoryRouter } from 'react-router';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { MockInstance } from 'vitest';
 import Workouts from '../Workouts';
-import type { IntervalWorkout, IntervalRun } from '../../types';
+import type { IntervalWorkout, IntervalRun, StrengthTest } from '../../types';
 import type { db } from '../../db/index';
-import { useRecentIntervalRuns } from '../../db';
+import { useRecentIntervalRuns, useStrengthTests } from '../../db';
 
 const workout: IntervalWorkout = {
   id: 'w1',
@@ -30,15 +30,24 @@ const run: IntervalRun = {
   startedAt: '2024-01-02T00:00:00.000Z',
 };
 
-const { saveIntervalWorkout, deleteIntervalWorkout } = vi.hoisted(() => ({
-  saveIntervalWorkout: vi.fn<typeof db.saveIntervalWorkout>(),
-  deleteIntervalWorkout: vi.fn<typeof db.deleteIntervalWorkout>(),
-}));
+const { saveIntervalWorkout, deleteIntervalWorkout, addStrengthTest, strengthToArray } = vi.hoisted(
+  () => ({
+    saveIntervalWorkout: vi.fn<typeof db.saveIntervalWorkout>(),
+    deleteIntervalWorkout: vi.fn<typeof db.deleteIntervalWorkout>(),
+    addStrengthTest: vi.fn<typeof db.strengthTests.add>(),
+    strengthToArray: vi.fn<typeof db.strengthTests.toArray>(),
+  }),
+);
 
 vi.mock('../../db/index', () => ({
-  db: { saveIntervalWorkout, deleteIntervalWorkout },
+  db: {
+    saveIntervalWorkout,
+    deleteIntervalWorkout,
+    strengthTests: { add: addStrengthTest, toArray: strengthToArray },
+  },
   useIntervalWorkouts: vi.fn(() => [workout]),
   useRecentIntervalRuns: vi.fn(() => []),
+  useStrengthTests: vi.fn((): StrengthTest[] | undefined => []),
 }));
 
 describe('Workouts page error handling', () => {
@@ -140,6 +149,58 @@ describe('Workouts page error handling', () => {
     );
     expect(screen.getByRole('button', { name: 'Edit Tabata' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete Tabata' })).toBeInTheDocument();
+  });
+
+  const fillAndSaveStrength = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Log strength test' }));
+    fireEvent.change(screen.getByLabelText('Bodyweight (kg)'), { target: { value: '70' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  };
+
+  it('logs a strength test', async () => {
+    addStrengthTest.mockResolvedValue('t1');
+    renderPage();
+
+    fillAndSaveStrength();
+
+    await waitFor(() => {
+      expect(addStrengthTest).toHaveBeenCalledTimes(1);
+    });
+    expect(addStrengthTest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        protocol: 'max-hang-5s',
+        edgeMm: 20,
+        grip: 'half-crimp',
+        bodyweightKg: 70,
+        addedKg: 0,
+        hands: 'two',
+        testedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/) as string,
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Bodyweight (kg)')).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps the strength form open and logs when saving rejects', async () => {
+    const failure = new Error('add failed');
+    addStrengthTest.mockRejectedValue(failure);
+    renderPage();
+
+    fillAndSaveStrength();
+
+    await waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledWith('Error saving strength test:', failure);
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+    expect(screen.getByLabelText('Bodyweight (kg)')).toBeInTheDocument();
+  });
+
+  it('renders no strength list while loading', () => {
+    vi.mocked(useStrengthTests).mockReturnValueOnce(undefined);
+    renderPage();
+    expect(screen.getByRole('heading', { level: 3, name: 'Strength tests' })).toBeInTheDocument();
+    expect(screen.queryByText(/Indicative only/)).not.toBeInTheDocument();
   });
 
   it('run status is capitalised', () => {

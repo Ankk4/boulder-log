@@ -52,7 +52,15 @@ describe('buildBackup', () => {
     const problems = [makeProblem('p1', 's1', '2026-03-01T10:05:00.000Z')];
     const attempts = [makeAttempt('a1', 'p1', AttemptType.ATTEMPT)];
     const backup = buildBackup(
-      { sessions, problems, attempts, intervalWorkouts: [], intervalRuns: [], projects: [] },
+      {
+        sessions,
+        problems,
+        attempts,
+        intervalWorkouts: [],
+        intervalRuns: [],
+        projects: [],
+        strengthTests: [],
+      },
       now,
     );
     expect(backup).toEqual({
@@ -65,7 +73,37 @@ describe('buildBackup', () => {
       intervalWorkouts: [],
       intervalRuns: [],
       projects: [],
+      strengthTests: [],
     });
+  });
+
+  it('backup includes strength tests', () => {
+    const strengthTests = [
+      {
+        id: 'st1',
+        testedAt: '2026-03-01T10:00:00.000Z',
+        protocol: 'max-hang-5s' as const,
+        edgeMm: 20,
+        grip: 'half-crimp' as const,
+        bodyweightKg: 70,
+        addedKg: 10,
+        hands: 'two' as const,
+      },
+    ];
+    const backup = buildBackup(
+      {
+        sessions: [],
+        problems: [],
+        attempts: [],
+        intervalWorkouts: [],
+        intervalRuns: [],
+        projects: [],
+        strengthTests,
+      },
+      new Date('2026-03-04T10:00:00.000Z'),
+    );
+    expect(backup.strengthTests).toEqual(strengthTests);
+    expect(backup.version).toBe(1);
   });
 
   it('backup includes projects', () => {
@@ -82,7 +120,15 @@ describe('buildBackup', () => {
     ];
     const problems = [{ ...makeProblem('p1', 's1', '2026-03-01T10:05:00.000Z'), projectId: 'pr1' }];
     const backup = buildBackup(
-      { sessions: [], problems, attempts: [], intervalWorkouts: [], intervalRuns: [], projects },
+      {
+        sessions: [],
+        problems,
+        attempts: [],
+        intervalWorkouts: [],
+        intervalRuns: [],
+        projects,
+        strengthTests: [],
+      },
       new Date('2026-03-04T10:00:00.000Z'),
     );
     expect(backup.projects).toEqual(projects);
@@ -103,6 +149,7 @@ describe('backup type', () => {
         intervalWorkouts: [],
         intervalRuns: [],
         projects: [],
+        strengthTests: [],
       },
       new Date('2026-03-04T10:00:00.000Z'),
     );
