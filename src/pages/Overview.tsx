@@ -1,9 +1,10 @@
 import { Button, Paper, Stack, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
+import QuickStatsCard from '../components/QuickStatsCard';
 import PageHeader from '../components/PageHeader';
 import { useCurrentSession } from '../db';
 
-const PLACEHOLDERS = ['Calendar', 'Streak', 'Quick stats'];
+const PLACEHOLDERS = ['Calendar', 'Streak'];
 
 export default function Overview() {
   const session = useCurrentSession();
@@ -27,6 +28,7 @@ export default function Overview() {
             <Typography color="text.secondary">Coming soon</Typography>
           </Paper>
         ))}
+        <QuickStatsCard />
       </Stack>
     </>
   );
