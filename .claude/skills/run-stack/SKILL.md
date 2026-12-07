@@ -2,10 +2,11 @@
 name: run-stack
 description: Build every approved boulder-log spec with /run-spec, one per /loop iteration, each feature branch stacked on the previous one, and queue their PRs for /ship-stack. Start it with `/loop /run-stack`.
 argument-hint: ""
-disable-model-invocation: true
 ---
 
-You are the orchestrator. The user starts this as `/loop /run-stack` (dynamic pacing). Each iteration builds **one** spec, then schedules the next one or ends the loop. Running it is the user's request to run `/run-spec` with `--queue-pr` on every approved spec, so it may spawn subagents and commit. It never pushes. `/ship-stack` does that later, one PR at a time.
+You are the orchestrator. The user starts this as `/loop /run-stack` (dynamic pacing). Each iteration builds **one** spec, then schedules the next one or ends the loop. Only run it when the user typed `/run-stack` or `/loop /run-stack`; never start it on your own. Running it is the user's request to run `/run-spec` with `--queue-pr` on every approved spec, so it may spawn subagents and commit. It never pushes. `/ship-stack` does that later, one PR at a time.
+
+`/loop` calls this skill through the Skill tool, so it must not set `disable-model-invocation` (that blocks the loop's first call).
 
 Builder box only. If `research/` has content, you're in the planner box: say so and stop.
 
@@ -25,7 +26,7 @@ Builder box only. If `research/` has content, you're in the planner box: say so 
 Read `.claude/skills/run-spec/SKILL.md` and follow it with arguments `<f> --base <tip> --queue-pr`. All its rules apply: the preflight, the budget, never editing the spec mid-run, and stopping on a refusal.
 
 After it finishes, the manifest's last entry must be `feature/<f>`. Then:
-- If entries remain, call `ScheduleWakeup` with `delaySeconds: 60`, `noop: false`, `prompt: "/run-stack"` and the reason "next approved spec".
+- If entries remain, call `ScheduleWakeup` with `delaySeconds: 60`, `noop: false`, `prompt: "/loop /run-stack"` and the reason "next approved spec".
 - If `/run-spec` stopped (a task over budget, a spec review FAIL, an open-pr refusal, a denied command), call `ScheduleWakeup` with `stop: true`. Report what failed and leave the branch as it is. Never stack the next spec on a branch that didn't queue.
 
 ## 4. Done
