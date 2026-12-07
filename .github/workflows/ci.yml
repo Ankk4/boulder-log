@@ -3,7 +3,9 @@ name: CI
 on:
   pull_request:
   push:
-    branches-ignore: ['master']
+    # Dependabot branches are tested by their pull_request run (merged with master);
+    # a push run would test the stale branch alone.
+    branches-ignore: ['master', 'dependabot/**']
 
 permissions:
   contents: read
