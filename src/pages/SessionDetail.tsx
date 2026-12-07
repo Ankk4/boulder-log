@@ -3,6 +3,7 @@ import { Box, Button, List, ListItem, ListItemText, Paper, Stack, Typography } f
 import { ArrowBack as ArrowBackIcon } from '@mui/icons-material';
 import PageHeader from '../components/PageHeader';
 import { useSessionById } from '../db/index';
+import { formatLoad, sessionLoad } from '../utils/load';
 import { sessionStats } from '../utils/sessions';
 import { sessionTypeLabel } from '../utils/sessionTypes';
 import type { PostSessionReview } from '../types';
@@ -90,6 +91,7 @@ const SessionDetail = () => {
   const pre = session.preSessionData;
   const review = session.postSessionReview;
   const start = new Date(session.startTime);
+  const load = sessionLoad(session);
   const checkIn: [string, string][] = [
     ['Sleep', dash(pre.sleepQuality)],
     ['Energy', dash(pre.energyLevel)],
@@ -112,6 +114,11 @@ const SessionDetail = () => {
           <Typography variant="body2">
             Duration: {session.duration ? `${String(session.duration)} min` : '—'}
           </Typography>
+          {load !== null && review?.rpe != null && session.duration !== undefined && (
+            <Typography variant="body2">
+              {formatLoad(load, review.rpe, session.duration)}
+            </Typography>
+          )}
           <Typography variant="body2">Problems: {stats.problems}</Typography>
           <Typography variant="body2">Attempts: {stats.attempts}</Typography>
           <Typography variant="body2">Flashes: {stats.flashes}</Typography>

@@ -95,6 +95,29 @@ describe('SessionDetail', () => {
     expect(screen.getByText('Sends: 1')).toBeInTheDocument();
   });
 
+  it('shows the load with its parts', () => {
+    vi.mocked(useSessionById).mockReturnValue(
+      makeSession({
+        duration: 60,
+        postSessionReview: {
+          rpe: 6,
+          energyAfter: null,
+          accomplishments: [],
+          workOn: [],
+          achievedGoals: [],
+        },
+      }),
+    );
+    renderPage();
+    expect(screen.getByText('Load 360 (RPE 6 × 60 min)')).toBeInTheDocument();
+  });
+
+  it('hides load without rpe', () => {
+    vi.mocked(useSessionById).mockReturnValue(makeSession());
+    renderPage();
+    expect(screen.queryByText(/^Load /)).not.toBeInTheDocument();
+  });
+
   it('shows the session type', () => {
     vi.mocked(useSessionById).mockReturnValue(makeSession({ type: 'competition' }));
     renderPage();

@@ -19,6 +19,7 @@ import { Delete as DeleteIcon } from '@mui/icons-material';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { db } from '../db';
 import type { Session } from '../types';
+import { weekComparison, type WeekComparison } from '../utils/load';
 import { sessionStats } from '../utils/sessions';
 import { sessionTypeLabel } from '../utils/sessionTypes';
 import { useAppNavigate } from '../hooks/useAppNavigate';
@@ -41,6 +42,13 @@ const summaryLine = (session: Session) => {
   const rpe = session.postSessionReview?.rpe;
   if (rpe !== null && rpe !== undefined) parts.push(`RPE ${String(rpe)}`);
   return parts.join(' · ');
+};
+
+const comparisonLine = ({ thisWeek, lastWeek, percent }: WeekComparison) => {
+  const base = `This week: ${String(thisWeek)} · last week: ${String(lastWeek)}`;
+  if (percent === null) return base;
+  const sign = percent > 0 ? '+' : percent < 0 ? '−' : '';
+  return `${base} (${sign}${String(Math.abs(percent))}%)`;
 };
 
 const PastSessionsList = () => {
@@ -88,9 +96,16 @@ const PastSessionsList = () => {
     setSessionToDelete(null);
   };
 
+  const comparison = weekComparison(sessions, new Date());
+
   return (
     <>
       <Paper sx={{ p: 2 }}>
+        {comparison && (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            {comparisonLine(comparison)}
+          </Typography>
+        )}
         {sessions.length === 0 ? (
           <Typography color="text.secondary">No past sessions yet.</Typography>
         ) : (
