@@ -129,6 +129,31 @@ describe('PastSessionsList', () => {
     expect(await screen.findByText('30 minutes · 0 problems · 0 sends')).toBeTruthy();
   });
 
+  it('row shows the session type', async () => {
+    mockSessions([makeSession({ endTime: '2024-01-01T11:00:00.000Z', type: 'training' })]);
+
+    renderList();
+
+    expect(await screen.findByText('Training')).toBeTruthy();
+  });
+
+  it('untyped session shows a dash', async () => {
+    mockSessions([makeSession({ endTime: '2024-01-01T11:00:00.000Z' })]);
+
+    renderList();
+
+    expect((await screen.findByTestId('session-type')).textContent).toBe('—');
+  });
+
+  it('shows a session without a type', async () => {
+    mockSessions([makeSession({ id: 'old', endTime: '2024-01-01T11:00:00.000Z', duration: 30 })]);
+
+    renderList();
+
+    expect(await screen.findByText('30 minutes · 0 problems · 0 sends')).toBeTruthy();
+    expect(screen.getByTestId('session-type').textContent).toBe('—');
+  });
+
   it('row opens the session page', async () => {
     mockSessions([makeSession({ id: 'abc', endTime: '2024-01-01T11:00:00.000Z' })]);
 

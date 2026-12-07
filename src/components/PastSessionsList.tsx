@@ -20,6 +20,7 @@ import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { db } from '../db';
 import type { Session } from '../types';
 import { sessionStats } from '../utils/sessions';
+import { sessionTypeLabel } from '../utils/sessionTypes';
 import { useAppNavigate } from '../hooks/useAppNavigate';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
@@ -121,6 +122,9 @@ const PastSessionsList = () => {
                       <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
                         <Typography variant="subtitle1">
                           {new Date(session.startTime).toLocaleDateString()}
+                        </Typography>
+                        <Typography variant="body2" data-testid="session-type">
+                          {sessionTypeLabel(session.type)}
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
                           {summaryLine(session)}

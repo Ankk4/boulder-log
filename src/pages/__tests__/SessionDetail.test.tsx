@@ -95,6 +95,18 @@ describe('SessionDetail', () => {
     expect(screen.getByText('Sends: 1')).toBeInTheDocument();
   });
 
+  it('shows the session type', () => {
+    vi.mocked(useSessionById).mockReturnValue(makeSession({ type: 'competition' }));
+    renderPage();
+    expect(screen.getByText('Type: Competition')).toBeInTheDocument();
+  });
+
+  it('shows a dash for an untyped session', () => {
+    vi.mocked(useSessionById).mockReturnValue(makeSession());
+    renderPage();
+    expect(screen.getByText('Type: —')).toBeInTheDocument();
+  });
+
   it('shows a dash for unrecorded check-in values', () => {
     vi.mocked(useSessionById).mockReturnValue(makeSession());
     renderPage();

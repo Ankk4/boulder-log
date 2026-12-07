@@ -4,6 +4,7 @@ import { ArrowBack as ArrowBackIcon } from '@mui/icons-material';
 import PageHeader from '../components/PageHeader';
 import { useSessionById } from '../db/index';
 import { sessionStats } from '../utils/sessions';
+import { sessionTypeLabel } from '../utils/sessionTypes';
 import type { PostSessionReview } from '../types';
 
 const HISTORY_PATH = '/history';
@@ -107,6 +108,7 @@ const SessionDetail = () => {
           <Typography variant="subtitle1">
             {start.toLocaleDateString()} {start.toLocaleTimeString()}
           </Typography>
+          <Typography variant="body2">Type: {sessionTypeLabel(session.type)}</Typography>
           <Typography variant="body2">
             Duration: {session.duration ? `${String(session.duration)} min` : '—'}
           </Typography>
