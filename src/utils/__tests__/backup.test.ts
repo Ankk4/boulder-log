@@ -52,7 +52,7 @@ describe('buildBackup', () => {
     const problems = [makeProblem('p1', 's1', '2026-03-01T10:05:00.000Z')];
     const attempts = [makeAttempt('a1', 'p1', AttemptType.ATTEMPT)];
     const backup = buildBackup(
-      { sessions, problems, attempts, intervalWorkouts: [], intervalRuns: [] },
+      { sessions, problems, attempts, intervalWorkouts: [], intervalRuns: [], projects: [] },
       now,
     );
     expect(backup).toEqual({
@@ -64,7 +64,29 @@ describe('buildBackup', () => {
       attempts,
       intervalWorkouts: [],
       intervalRuns: [],
+      projects: [],
     });
+  });
+
+  it('backup includes projects', () => {
+    const projects = [
+      {
+        id: 'pr1',
+        name: 'Red slab',
+        frenchGrade: '6a',
+        colorGrade: 'red',
+        status: 'projecting' as const,
+        createdAt: '2026-03-01T10:00:00.000Z',
+        updatedAt: '2026-03-01T10:00:00.000Z',
+      },
+    ];
+    const problems = [{ ...makeProblem('p1', 's1', '2026-03-01T10:05:00.000Z'), projectId: 'pr1' }];
+    const backup = buildBackup(
+      { sessions: [], problems, attempts: [], intervalWorkouts: [], intervalRuns: [], projects },
+      new Date('2026-03-04T10:00:00.000Z'),
+    );
+    expect(backup.projects).toEqual(projects);
+    expect(backup.problems[0]?.projectId).toBe('pr1');
   });
 });
 
@@ -74,7 +96,14 @@ describe('backup type', () => {
       { ...makeSession('s1', '2026-03-01T10:00:00.000Z'), type: 'competition' as const },
     ];
     const backup = buildBackup(
-      { sessions, problems: [], attempts: [], intervalWorkouts: [], intervalRuns: [] },
+      {
+        sessions,
+        problems: [],
+        attempts: [],
+        intervalWorkouts: [],
+        intervalRuns: [],
+        projects: [],
+      },
       new Date('2026-03-04T10:00:00.000Z'),
     );
     expect(backup.sessions[0]?.type).toBe('competition');

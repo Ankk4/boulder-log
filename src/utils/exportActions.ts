@@ -5,16 +5,18 @@ import { setLastBackupAt } from './storage';
 
 export async function exportJsonBackup(): Promise<boolean> {
   try {
-    const [sessions, problems, attempts, intervalWorkouts, intervalRuns] = await Promise.all([
-      db.sessions.toArray(),
-      db.problems.toArray(),
-      db.attempts.toArray(),
-      db.intervalWorkouts.toArray(),
-      db.intervalRuns.toArray(),
-    ]);
+    const [sessions, problems, attempts, intervalWorkouts, intervalRuns, projects] =
+      await Promise.all([
+        db.sessions.toArray(),
+        db.problems.toArray(),
+        db.attempts.toArray(),
+        db.intervalWorkouts.toArray(),
+        db.intervalRuns.toArray(),
+        db.projects.toArray(),
+      ]);
     const now = new Date();
     const backup = buildBackup(
-      { sessions, problems, attempts, intervalWorkouts, intervalRuns },
+      { sessions, problems, attempts, intervalWorkouts, intervalRuns, projects },
       now,
     );
     downloadFile(backupFileName('json', now), 'application/json', JSON.stringify(backup, null, 2));

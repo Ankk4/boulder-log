@@ -1,4 +1,11 @@
-import type { Attempt, IntervalRun, IntervalWorkout, Session, SessionProblem } from '../types';
+import type {
+  Attempt,
+  IntervalRun,
+  IntervalWorkout,
+  Project,
+  Session,
+  SessionProblem,
+} from '../types';
 import { csvRow } from './csv';
 import { parseSessionType } from './sessionTypes';
 
@@ -8,6 +15,7 @@ export interface BackupTables {
   attempts: Attempt[];
   intervalWorkouts: IntervalWorkout[];
   intervalRuns: IntervalRun[];
+  projects: Project[];
 }
 
 export interface Backup extends BackupTables {
@@ -28,6 +36,7 @@ export function buildBackup(tables: BackupTables, now: Date): Backup {
     attempts: tables.attempts,
     intervalWorkouts: tables.intervalWorkouts,
     intervalRuns: tables.intervalRuns,
+    projects: tables.projects,
   };
 }
 
