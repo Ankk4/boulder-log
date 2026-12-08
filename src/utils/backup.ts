@@ -5,6 +5,7 @@ import type {
   Project,
   Session,
   SessionProblem,
+  StrengthTest,
 } from '../types';
 import { csvRow } from './csv';
 import { parseSessionType } from './sessionTypes';
@@ -16,6 +17,7 @@ export interface BackupTables {
   intervalWorkouts: IntervalWorkout[];
   intervalRuns: IntervalRun[];
   projects: Project[];
+  strengthTests: StrengthTest[];
 }
 
 export interface Backup extends BackupTables {
@@ -37,6 +39,7 @@ export function buildBackup(tables: BackupTables, now: Date): Backup {
     intervalWorkouts: tables.intervalWorkouts,
     intervalRuns: tables.intervalRuns,
     projects: tables.projects,
+    strengthTests: tables.strengthTests,
   };
 }
 

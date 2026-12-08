@@ -26,8 +26,10 @@ import {
 } from '@mui/icons-material';
 import { Link as RouterLink } from 'react-router';
 import PageHeader from '../components/PageHeader';
-import type { IntervalWorkout } from '../types';
-import { db, useIntervalWorkouts, useRecentIntervalRuns } from '../db';
+import type { IntervalWorkout, StrengthTest } from '../types';
+import { db, useIntervalWorkouts, useRecentIntervalRuns, useStrengthTests } from '../db';
+import StrengthTestForm from '../components/StrengthTestForm';
+import StrengthTestList from '../components/StrengthTestList';
 import WorkoutFormDialog, {
   type WorkoutFormInitial,
   type WorkoutFormValues,
@@ -42,6 +44,9 @@ const Workouts = () => {
   const [dialogKey, setDialogKey] = useState(0);
   const [formInitial, setFormInitial] = useState<WorkoutFormInitial | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<IntervalWorkout | null>(null);
+  const strengthTests = useStrengthTests();
+  const [strengthFormOpen, setStrengthFormOpen] = useState(false);
+  const [strengthError, setStrengthError] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
 
@@ -88,6 +93,18 @@ const Workouts = () => {
     }
     setDialogOpen(false);
     setFormInitial(null);
+  };
+
+  const handleStrengthSave = async (test: Omit<StrengthTest, 'id'>) => {
+    setStrengthError(false);
+    try {
+      await db.strengthTests.add({ id: crypto.randomUUID(), ...test });
+    } catch (error) {
+      console.error('Error saving strength test:', error);
+      setStrengthError(true);
+      return;
+    }
+    setStrengthFormOpen(false);
   };
 
   const handleDelete = async () => {
@@ -237,6 +254,47 @@ const Workouts = () => {
           ))}
         </List>
       )}
+
+      <Divider sx={{ my: 2 }} />
+
+      <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
+        <Typography variant="h6" component="h3">
+          Strength tests
+        </Typography>
+        {!strengthFormOpen && (
+          <Button
+            variant="outlined"
+            onClick={() => {
+              setStrengthError(false);
+              setStrengthFormOpen(true);
+            }}
+          >
+            Log strength test
+          </Button>
+        )}
+      </Stack>
+
+      {strengthFormOpen && (
+        <Paper sx={{ p: 2, mb: 2 }}>
+          <StrengthTestForm
+            lastTest={strengthTests?.[0]}
+            onSave={(test) => {
+              void handleStrengthSave(test);
+            }}
+            onCancel={() => {
+              setStrengthError(false);
+              setStrengthFormOpen(false);
+            }}
+          />
+          {strengthError && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              Couldn't save. Try again.
+            </Alert>
+          )}
+        </Paper>
+      )}
+
+      {strengthTests && <StrengthTestList tests={strengthTests} />}
 
       <WorkoutFormDialog
         key={dialogKey}
