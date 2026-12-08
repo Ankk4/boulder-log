@@ -15,6 +15,8 @@ import { insertProblem, removeProblem, replaceProblem } from '../utils/undo';
 import { newId } from '../utils/id';
 import { UNDO_WINDOW_MS, useUndoWindow } from '../hooks/useUndoWindow';
 import { removeGoalAt } from '../utils/sessions';
+import { defaultSessionType } from '../utils/sessionTypes';
+import type { SessionTypeId } from '../utils/sessionTypes';
 import {
   sanitizeGoals,
   sanitizeGrade,
@@ -60,6 +62,8 @@ const SessionPage = () => {
   const currentSession = useCurrentSession();
   const latestEnded = useLatestEndedSession();
   const [preSessionData, setPreSessionData] = useState<PreSessionData>(defaultPreSessionData);
+  const [chosenType, setChosenType] = useState<SessionTypeId | null>(null);
+  const sessionType = chosenType ?? defaultSessionType(latestEnded ? [latestEnded] : []);
   const [postSessionNotes, setPostSessionNotes] = useState('');
   const [review, setReview] = useState<PostSessionReview>(emptyReview);
   const [view, setView] = useState<SessionView>('live');
@@ -229,6 +233,7 @@ const SessionPage = () => {
       id: newId(),
       startTime: new Date().toISOString(),
       endTime: null,
+      type: sessionType,
       preSessionData: sanitizedPreSession,
       problems: [],
     };
@@ -447,6 +452,8 @@ const SessionPage = () => {
             <PreSessionForm
               value={preSessionData}
               onChange={setPreSessionData}
+              sessionType={sessionType}
+              onSessionTypeChange={setChosenType}
               lastWorkOn={latestEnded?.postSessionReview?.workOn}
             />
             <BackupReminder />

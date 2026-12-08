@@ -68,6 +68,19 @@ describe('buildBackup', () => {
   });
 });
 
+describe('backup type', () => {
+  it('backup keeps the session type', () => {
+    const sessions = [
+      { ...makeSession('s1', '2026-03-01T10:00:00.000Z'), type: 'competition' as const },
+    ];
+    const backup = buildBackup(
+      { sessions, problems: [], attempts: [], intervalWorkouts: [], intervalRuns: [] },
+      new Date('2026-03-04T10:00:00.000Z'),
+    );
+    expect(backup.sessions[0]?.type).toBe('competition');
+  });
+});
+
 describe('backupFileName', () => {
   it('file name uses the local date', () => {
     const now = new Date(2026, 0, 5, 23, 30);
@@ -78,7 +91,7 @@ describe('backupFileName', () => {
 
 describe('buildProblemsCsv', () => {
   const header =
-    '"session_start","session_end","problem","french_grade","color_grade","flashed","sent","tries"';
+    '"session_start","session_end","session_type","problem","french_grade","color_grade","flashed","sent","tries"';
 
   it('CSV has one row per problem in order', () => {
     const sessions = [
@@ -118,6 +131,21 @@ describe('buildProblemsCsv', () => {
     const lines = buildProblemsCsv([], problems, []).split('\n');
     expect(lines[1]?.startsWith('"","",')).toBe(true);
     expect(lines[1]?.endsWith('"0"')).toBe(true);
+  });
+
+  it('problems csv has a session_type column', () => {
+    const sessions = [
+      { ...makeSession('t', '2026-02-01T10:00:00.000Z'), type: 'training' as const },
+      makeSession('u', '2026-02-02T10:00:00.000Z'),
+    ];
+    const problems = [
+      makeProblem('a', 't', '2026-02-01T10:01:00.000Z'),
+      makeProblem('b', 'u', '2026-02-02T10:01:00.000Z'),
+    ];
+    const lines = buildProblemsCsv(sessions, problems, []).split('\n');
+    expect(lines[0]).toContain('"session_end","session_type","problem"');
+    expect(lines[1]).toContain('"","training","P-a"');
+    expect(lines[2]).toContain('"","","P-b"');
   });
 
   it('CSV guards formula cells', () => {

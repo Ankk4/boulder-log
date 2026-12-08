@@ -15,12 +15,16 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import RatingPicker from './RatingPicker';
 import { LIMITS, sanitizeGoals, sanitizeNotes } from '../utils/validation';
+import { SESSION_TYPES } from '../utils/sessionTypes';
+import type { SessionTypeId } from '../utils/sessionTypes';
 import type { PreSessionData } from '../types';
 
 interface PreSessionFormProps {
   value?: PreSessionData;
   onChange: (data: PreSessionData) => void;
   lastWorkOn?: string[];
+  sessionType?: SessionTypeId;
+  onSessionTypeChange?: (type: SessionTypeId) => void;
 }
 
 type RatingField = 'sleepQuality' | 'energyLevel' | 'fingerSoreness' | 'motivation' | 'restDays';
@@ -87,7 +91,13 @@ const Group = ({
   </Accordion>
 );
 
-const PreSessionForm = ({ value, onChange, lastWorkOn = [] }: PreSessionFormProps) => {
+const PreSessionForm = ({
+  value,
+  onChange,
+  lastWorkOn = [],
+  sessionType,
+  onSessionTypeChange,
+}: PreSessionFormProps) => {
   const [internal, setInternal] = useState<PreSessionData>(emptyData);
   const [goalInput, setGoalInput] = useState('');
   const data = value ?? internal;
@@ -128,6 +138,35 @@ const PreSessionForm = ({ value, onChange, lastWorkOn = [] }: PreSessionFormProp
 
   return (
     <Stack spacing={2}>
+      {sessionType !== undefined && onSessionTypeChange && (
+        <Box>
+          <Typography variant="h6" id="session-type-label" gutterBottom>
+            Session type
+          </Typography>
+          <Box
+            role="group"
+            aria-labelledby="session-type-label"
+            sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}
+          >
+            {SESSION_TYPES.map((t) => {
+              const selected = t.id === sessionType;
+              return (
+                <Chip
+                  key={t.id}
+                  label={t.label}
+                  color={selected ? t.color : 'default'}
+                  variant={selected ? 'filled' : 'outlined'}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    onSessionTypeChange(t.id);
+                  }}
+                  sx={{ minHeight: 40, height: 'auto' }}
+                />
+              );
+            })}
+          </Box>
+        </Box>
+      )}
       <Typography variant="h6">How you feel</Typography>
       <Group title="Physical" summary={physicalSummary(data)}>
         <RatingPicker

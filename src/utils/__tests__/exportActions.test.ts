@@ -62,7 +62,7 @@ describe('exportActions', () => {
     const [name, mime, text] = firstDownload();
     expect(name).toMatch(/^matside-problems-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(mime).toBe('text/csv');
-    expect(text).toContain('"session_start","session_end","problem"');
+    expect(text).toContain('"session_start","session_end","session_type","problem"');
   });
 
   it('records the backup time', async () => {

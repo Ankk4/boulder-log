@@ -1,5 +1,6 @@
 import type { Attempt, IntervalRun, IntervalWorkout, Session, SessionProblem } from '../types';
 import { csvRow } from './csv';
+import { parseSessionType } from './sessionTypes';
 
 export interface BackupTables {
   sessions: Session[];
@@ -65,6 +66,7 @@ export function buildProblemsCsv(
     csvRow([
       'session_start',
       'session_end',
+      'session_type',
       'problem',
       'french_grade',
       'color_grade',
@@ -79,6 +81,7 @@ export function buildProblemsCsv(
       csvRow([
         session?.startTime ?? '',
         session?.endTime ?? '',
+        parseSessionType(session?.type) ?? '',
         problem.name,
         problem.frenchGrade,
         problem.colorGrade,

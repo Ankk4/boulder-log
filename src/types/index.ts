@@ -1,6 +1,9 @@
+import type { SessionTypeId } from '../utils/sessionTypes';
+
 export interface Session {
   id: string;
   startTime: string;
+  type?: SessionTypeId;
   endTime?: string | null;
   preSessionData: PreSessionData;
   postSessionNotes?: string;

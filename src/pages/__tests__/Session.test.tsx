@@ -165,6 +165,33 @@ describe('Session Page', () => {
     });
   });
 
+  it('saves the session type on start', async () => {
+    vi.mocked(useCurrentSession).mockReturnValue(null);
+    vi.mocked(useLatestEndedSession).mockReturnValue({
+      ...mockSession,
+      id: 'prev',
+      type: 'training',
+      endTime: new Date().toISOString(),
+    });
+    mockDb.sessions.add.mockResolvedValue('1');
+    render(
+      <MemoryRouter>
+        <Session />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: 'Training' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Competition' }));
+    fireEvent.click(screen.getByRole('button', { name: /start session/i }));
+    await waitFor(() => {
+      expect(mockDb.sessions.add).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'competition' }),
+      );
+    });
+  });
+
   it('passes the last session work-on items to the check-in', () => {
     vi.mocked(useCurrentSession).mockReturnValue(null);
     vi.mocked(useLatestEndedSession).mockReturnValue({
