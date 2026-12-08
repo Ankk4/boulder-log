@@ -4,7 +4,13 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import Session from '../Session';
 import { Session as SessionType, SessionProblem, AttemptType } from '../../types';
-import { useCurrentSession, useLatestEndedSession, useProblemsAtGrade } from '../../db/index';
+import type { Project } from '../../types';
+import {
+  useCurrentSession,
+  useLatestEndedSession,
+  useProblemsAtGrade,
+  useProjects,
+} from '../../db/index';
 import type { db } from '../../db/index';
 import type { WhereClause } from 'dexie';
 import { requestPersistentStorage } from '../../utils/storage';
@@ -35,6 +41,9 @@ const { mockDb } = vi.hoisted(() => ({
       equals: vi.fn<WhereClause['equals']>().mockReturnThis(),
       toArray: vi.fn<typeof db.attempts.toArray>().mockResolvedValue([]),
     },
+    projects: {
+      update: vi.fn<typeof db.projects.update>(),
+    },
     deleteSession: vi.fn<typeof db.deleteSession>(),
   },
 }));
@@ -44,6 +53,7 @@ vi.mock('../../db/index', () => ({
   useCurrentSession: vi.fn(),
   useLatestEndedSession: vi.fn<typeof useLatestEndedSession>(),
   useProblemsAtGrade: vi.fn<typeof useProblemsAtGrade>().mockReturnValue([]),
+  useProjects: vi.fn<typeof useProjects>().mockReturnValue([]),
 }));
 
 vi.mock('../../utils/storage', () => ({
@@ -1364,6 +1374,93 @@ describe('Session Page', () => {
       expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
       expect(errorSpy).toHaveBeenCalledWith('Error undoing action:', expect.any(Error));
       errorSpy.mockRestore();
+    });
+  });
+
+  describe('projects', () => {
+    const project: Project = {
+      id: 'pr1',
+      name: 'Moon',
+      frenchGrade: '7a',
+      colorGrade: '',
+      status: 'projecting',
+      createdAt: '2025-01-01T00:00:00.000Z',
+      updatedAt: '2025-01-02T00:00:00.000Z',
+    };
+    const linked: SessionProblem = {
+      ...mockProblem,
+      name: 'Moon',
+      frenchGrade: '7a',
+      colorGrade: '',
+      send: true,
+      projectId: 'pr1',
+      attempts: [],
+    };
+    const ui = () => (
+      <MemoryRouter>
+        <Session />
+      </MemoryRouter>
+    );
+
+    it('marks a project sent and undoes it', async () => {
+      vi.mocked(useCurrentSession).mockReturnValue({ ...mockSession, problems: [linked] });
+      vi.mocked(useProjects).mockReturnValue([project]);
+      mockDb.projects.update.mockResolvedValue(1);
+      render(ui());
+
+      fireEvent.click(screen.getByRole('button', { name: 'Mark project sent' }));
+      await waitFor(() => {
+        expect(mockDb.projects.update).toHaveBeenCalledWith(
+          'pr1',
+          expect.objectContaining({ status: 'sent' }),
+        );
+      });
+      expect(await screen.findByText('Project marked sent')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => {
+        expect(mockDb.projects.update).toHaveBeenLastCalledWith('pr1', {
+          status: 'projecting',
+          updatedAt: project.updatedAt,
+        });
+      });
+    });
+
+    it('a failed mark sent shows an inline error', async () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.mocked(useCurrentSession).mockReturnValue({ ...mockSession, problems: [linked] });
+      vi.mocked(useProjects).mockReturnValue([project]);
+      mockDb.projects.update.mockRejectedValue(new Error('boom'));
+      render(ui());
+
+      fireEvent.click(screen.getByRole('button', { name: 'Mark project sent' }));
+      expect(await screen.findByText("Couldn't save. Try again.")).toBeInTheDocument();
+      spy.mockRestore();
+    });
+
+    it('wishlist becomes projecting when logged', async () => {
+      vi.mocked(useCurrentSession).mockReturnValue(mockSession);
+      vi.mocked(useProjects).mockReturnValue([{ ...project, status: 'wishlist' }]);
+      mockDb.problems.add.mockResolvedValue('x');
+      mockDb.sessions.put.mockResolvedValue('1');
+      mockDb.projects.update.mockResolvedValue(1);
+      render(ui());
+
+      fireEvent.click(screen.getByText(/add problem/i));
+      const input = screen.getByRole('combobox', { name: 'Log a project' });
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      fireEvent.click(screen.getByRole('option', { name: /Moon/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^add$/i }));
+
+      await waitFor(() => {
+        expect(mockDb.projects.update).toHaveBeenCalledWith(
+          'pr1',
+          expect.objectContaining({ status: 'projecting' }),
+        );
+      });
+      expect(mockDb.problems.add).toHaveBeenCalledWith(
+        expect.objectContaining({ projectId: 'pr1' }),
+      );
     });
   });
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Link, Paper, Stack, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 import QuickStatsCard from '../components/QuickStatsCard';
+import ProjectsCard from '../components/ProjectsCard';
 import PageHeader from '../components/PageHeader';
 import SessionCalendar from '../components/SessionCalendar';
 import PersonalBestsCard from '../components/PersonalBestsCard';
@@ -57,6 +58,7 @@ export default function Overview() {
             <Typography color="text.secondary">Coming soon</Typography>
           </Paper>
         ))}
+        <ProjectsCard />
         <QuickStatsCard />
         {problems !== undefined && <PersonalBestsCard bests={personalBests(problems)} />}
       </Stack>

@@ -1,5 +1,12 @@
 import Dexie, { type Table } from 'dexie';
-import type { Session, SessionProblem, Attempt, IntervalWorkout, IntervalRun } from '../types';
+import type {
+  Session,
+  SessionProblem,
+  Attempt,
+  IntervalWorkout,
+  IntervalRun,
+  Project,
+} from '../types';
 
 export class BoulderLogDatabase extends Dexie {
   sessions!: Table<Session>;
@@ -7,6 +14,7 @@ export class BoulderLogDatabase extends Dexie {
   attempts!: Table<Attempt>;
   intervalWorkouts!: Table<IntervalWorkout>;
   intervalRuns!: Table<IntervalRun>;
+  projects!: Table<Project>;
 
   constructor() {
     super('boulderLog');
@@ -23,6 +31,15 @@ export class BoulderLogDatabase extends Dexie {
       attempts: 'id, problemId, sessionId, timestamp, type',
       intervalWorkouts: 'id, name, updatedAt',
       intervalRuns: 'id, workoutId, startedAt, status',
+    });
+
+    this.version(3).stores({
+      sessions: 'id, startTime, endTime',
+      problems: 'id, sessionId, name, frenchGrade, colorGrade, flash, send, createdAt, projectId',
+      attempts: 'id, problemId, sessionId, timestamp, type',
+      intervalWorkouts: 'id, name, updatedAt',
+      intervalRuns: 'id, workoutId, startedAt, status',
+      projects: 'id, status, updatedAt',
     });
   }
 

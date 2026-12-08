@@ -8,6 +8,7 @@ import type {
   useIntervalWorkouts,
   useLatestEndedSession,
   useProblemsAtGrade,
+  useProjects,
   useRecentIntervalRuns,
   useSessionsSince,
 } from '../db/index';
@@ -31,6 +32,7 @@ vi.mock('../db/index', () => ({
   useRecentIntervalRuns: vi.fn<typeof useRecentIntervalRuns>().mockReturnValue([]),
   useSessionsSince: vi.fn<typeof useSessionsSince>().mockReturnValue([]),
   useCompletedProblems: vi.fn<typeof useCompletedProblems>().mockReturnValue([]),
+  useProjects: vi.fn<typeof useProjects>().mockReturnValue([]),
 }));
 
 vi.mock('../components/DataCard', () => ({ default: () => <div>DataCard stub</div> }));
