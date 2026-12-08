@@ -1,5 +1,14 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
+import {
+  render,
+  renderHook,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+  act,
+} from '@testing-library/react';
+import { useAppUpdate } from '../../utils/appUpdate';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import Session from '../Session';
@@ -1469,6 +1478,15 @@ describe('Session Page', () => {
       ...mockSession,
       preSessionData: { ...mockSession.preSessionData, goals: ['Send red', 'Flash blue'] },
     };
+
+    it('Session marks busy in wrap-up', () => {
+      vi.mocked(useCurrentSession).mockReturnValue(goalSession);
+      const { result } = renderHook(() => useAppUpdate());
+      render(ui());
+      expect(result.current.busy).toBe(false);
+      finish();
+      expect(result.current.busy).toBe(true);
+    });
 
     it('saves the filled-in review when ending', async () => {
       vi.mocked(useCurrentSession).mockReturnValue(goalSession);

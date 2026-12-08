@@ -19,6 +19,7 @@ import { FocusModeProvider } from '../hooks/FocusModeProvider';
 import { useFocusMode } from '../hooks/useFocusMode';
 import { CONTENT_MAX_WIDTH } from '../theme/layout';
 import ActiveSessionBar from './ActiveSessionBar';
+import UpdateBanner from './UpdateBanner';
 import { NAV_ITEMS, getNavIndex } from './navItems';
 
 interface LayoutProps {
@@ -140,6 +141,7 @@ const LayoutShell = ({ children }: LayoutProps) => {
               }
         }
       >
+        <UpdateBanner />
         {children}
       </Container>
       {!focus && !isDesktop && (

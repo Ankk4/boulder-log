@@ -26,6 +26,8 @@ import { useRequestFocusMode } from '../hooks/useFocusMode';
 import { CONTENT_MAX_WIDTH } from '../theme/layout';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { unlockAudio } from '../utils/beep';
+import { useKeepAwake } from '../utils/keepAwake';
+import { markBusy } from '../utils/appUpdate';
 import {
   calculateTotalSeconds,
   formatCountdown,
@@ -52,7 +54,10 @@ const WorkoutRun = () => {
   const isRunning = timer.phase === 'prepare' || timer.phase === 'work' || timer.phase === 'rest';
   useRequestFocusMode(isRunning);
 
-  useWakeLock(hasStarted && timer.phase !== 'done');
+  const running = hasStarted && timer.phase !== 'done';
+  const prefs = useKeepAwake();
+  useWakeLock(running && prefs.timer);
+  useEffect(() => (running ? markBusy() : undefined), [running]);
 
   const muiTheme = useTheme();
   // Only a running phase gets its own colour; idle and done/stopped use the normal page.

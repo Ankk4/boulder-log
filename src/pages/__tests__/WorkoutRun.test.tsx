@@ -1,4 +1,5 @@
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, renderHook, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { useAppUpdate } from '../../utils/appUpdate';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { MockInstance } from 'vitest';
@@ -116,6 +117,18 @@ describe('WorkoutRun page error handling', () => {
         await vi.advanceTimersByTimeAsync(1000);
       });
       expect(region.textContent).toBe('Work');
+    });
+
+    it('WorkoutRun marks busy while running', async () => {
+      vi.mocked(unlockAudio).mockResolvedValue(undefined);
+      const { result } = renderHook(() => useAppUpdate());
+      renderRun();
+      expect(result.current.busy).toBe(false);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+      await waitFor(() => {
+        expect(result.current.busy).toBe(true);
+      });
     });
 
     it('progress and controls have names', () => {
