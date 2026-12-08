@@ -11,6 +11,9 @@ import type { Session, SessionProblem, PreSessionData, PostSessionReview } from 
 import { AttemptType } from '../types';
 import { db, useCurrentSession, useLatestEndedSession, useProjects } from '../db';
 import { requestPersistentStorage } from '../utils/storage';
+import { useWakeLock } from '../hooks/useWakeLock';
+import { useKeepAwake } from '../utils/keepAwake';
+import { markBusy } from '../utils/appUpdate';
 import { insertProblem, removeProblem, replaceProblem } from '../utils/undo';
 import { newId } from '../utils/id';
 import { UNDO_WINDOW_MS, useUndoWindow } from '../hooks/useUndoWindow';
@@ -75,6 +78,9 @@ const SessionPage = () => {
   const [view, setView] = useState<SessionView>('live');
   const [liveCheckIn, setLiveCheckIn] = useState<PreSessionData>(defaultPreSessionData);
   const [loadedId, setLoadedId] = useState<string | undefined>(undefined);
+  const prefs = useKeepAwake();
+  useWakeLock(Boolean(currentSession) && prefs.session);
+  useEffect(() => (view === 'wrapup' ? markBusy() : undefined), [view]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [heldKey, setHeldKey] = useState<string | null>(null);
   // Bumped on every showFeedback so each notice gets a fresh countdown key.
