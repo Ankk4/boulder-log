@@ -37,6 +37,7 @@ export function useWakeLock(active: boolean): void {
     const request = async () => {
       try {
         if (document.visibilityState !== 'visible') return;
+        if (sentinelRef.current && !sentinelRef.current.released) return;
         const sentinel = (await wakeLock.request('screen')) as WakeLockSentinelLike;
         if (cancelled) {
           await sentinel.release().catch(() => undefined);
