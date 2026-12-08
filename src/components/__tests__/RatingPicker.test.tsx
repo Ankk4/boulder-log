@@ -15,6 +15,20 @@ describe('RatingPicker', () => {
     expect(screen.getAllByRole('button')).toHaveLength(10);
   });
 
+  it('shows the anchor for the selected value', () => {
+    const anchors = { 0: 'Rest', 7: 'Very hard' };
+    const { rerender } = render(
+      <RatingPicker label="RPE" value={7} min={0} anchors={anchors} onChange={vi.fn()} />,
+    );
+    expect(screen.getByText('Very hard')).toBeInTheDocument();
+    rerender(<RatingPicker label="RPE" value={6} min={0} anchors={anchors} onChange={vi.fn()} />);
+    expect(screen.queryByText('Very hard')).not.toBeInTheDocument();
+    rerender(
+      <RatingPicker label="RPE" value={null} min={0} anchors={anchors} onChange={vi.fn()} />,
+    );
+    expect(screen.queryByText('Rest')).not.toBeInTheDocument();
+  });
+
   it('clears on re-tap', async () => {
     const onChange = vi.fn<(next: number | null) => void>();
     render(<RatingPicker label="RPE" value={5} onChange={onChange} />);

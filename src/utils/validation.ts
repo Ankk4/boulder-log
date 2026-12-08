@@ -39,9 +39,9 @@ export function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function sanitizeRating(value: number | null): number | null {
+function sanitizeRating(value: number | null, min: number): number | null {
   if (value === null) return null;
-  return clampNumber(Math.round(value), 1, 10);
+  return clampNumber(Math.round(value), min, 10);
 }
 
 function sanitizeReviewItems(items: string[]): string[] {
@@ -59,8 +59,8 @@ export function sanitizePostSessionReview(
     (index) => Number.isInteger(index) && index >= 0 && index < goalCount,
   );
   return {
-    rpe: sanitizeRating(review.rpe),
-    energyAfter: sanitizeRating(review.energyAfter),
+    rpe: sanitizeRating(review.rpe, 0),
+    energyAfter: sanitizeRating(review.energyAfter, 1),
     accomplishments: sanitizeReviewItems(review.accomplishments),
     workOn: sanitizeReviewItems(review.workOn),
     achievedGoals: [...new Set(achieved)],

@@ -66,6 +66,7 @@ const SessionPage = () => {
   const sessionType = chosenType ?? defaultSessionType(latestEnded ? [latestEnded] : []);
   const [postSessionNotes, setPostSessionNotes] = useState('');
   const [review, setReview] = useState<PostSessionReview>(emptyReview);
+  const [durationOverride, setDurationOverride] = useState<number | undefined>(undefined);
   const [view, setView] = useState<SessionView>('live');
   const [liveCheckIn, setLiveCheckIn] = useState<PreSessionData>(defaultPreSessionData);
   const [loadedId, setLoadedId] = useState<string | undefined>(undefined);
@@ -256,9 +257,11 @@ const SessionPage = () => {
         endTime: new Date().toISOString(),
         postSessionNotes: savedNotes,
         postSessionReview: savedReview,
-        duration: Math.round(
-          (new Date().getTime() - new Date(currentSession.startTime).getTime()) / (1000 * 60),
-        ),
+        duration:
+          durationOverride ??
+          Math.round(
+            (new Date().getTime() - new Date(currentSession.startTime).getTime()) / (1000 * 60),
+          ),
       };
       const sessionId = currentSession.id;
       try {
@@ -267,6 +270,7 @@ const SessionPage = () => {
         setView('live');
         setPostSessionNotes('');
         setReview(emptyReview);
+        setDurationOverride(undefined);
         void requestPersistentStorage();
         showFeedback({ kind: 'top' }, 'Session ended', 'info', async () => {
           await db.sessions.update(sessionId, { endTime: null, duration: undefined });
@@ -489,6 +493,8 @@ const SessionPage = () => {
                 notes={postSessionNotes}
                 onReviewChange={changeReview}
                 onNotesChange={changeNotes}
+                durationOverride={durationOverride}
+                onDurationOverrideChange={setDurationOverride}
                 onSave={() => {
                   void endSession();
                 }}

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import PastSessionsList from '../PastSessionsList';
 import { AppThemeProvider } from '../../theme/AppThemeProvider';
@@ -152,6 +152,67 @@ describe('PastSessionsList', () => {
 
     expect(await screen.findByText('30 minutes · 0 problems · 0 sends')).toBeTruthy();
     expect(screen.getByTestId('session-type').textContent).toBe('—');
+  });
+
+  describe('week comparison', () => {
+    // Wednesday 2024-01-24; weeks start Mondays.
+    const weekSession = (id: string, day: number, rpe: number): Session =>
+      makeSession({
+        id,
+        startTime: new Date(2024, 0, day, 10, 0).toISOString(),
+        endTime: new Date(2024, 0, day, 11, 0).toISOString(),
+        duration: 60,
+        postSessionReview: {
+          rpe,
+          energyAfter: null,
+          accomplishments: [],
+          workOn: [],
+          achievedGoals: [],
+        },
+      });
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2024, 0, 24, 12, 0) });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('hides the week comparison before 3 weeks', async () => {
+      mockSessions([weekSession('a', 22, 5), weekSession('b', 15, 5), weekSession('c', 8, 5)]);
+
+      renderList();
+
+      expect(await screen.findAllByText(/0 problems/)).toHaveLength(3);
+      expect(screen.queryByText(/This week:/)).toBeNull();
+    });
+
+    it('shows the week comparison after 3 weeks', async () => {
+      mockSessions([
+        weekSession('a', 22, 6),
+        weekSession('b', 15, 5),
+        weekSession('c', 8, 5),
+        weekSession('d', 1, 5),
+      ]);
+
+      renderList();
+
+      expect(await screen.findByText('This week: 360 · last week: 300 (+20%)')).toBeTruthy();
+    });
+
+    it('uses a minus sign for a drop', async () => {
+      mockSessions([
+        weekSession('a', 22, 4),
+        weekSession('b', 15, 5),
+        weekSession('c', 8, 5),
+        weekSession('d', 1, 5),
+      ]);
+
+      renderList();
+
+      expect(await screen.findByText('This week: 240 · last week: 300 (−20%)')).toBeTruthy();
+    });
   });
 
   it('row opens the session page', async () => {
