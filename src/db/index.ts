@@ -40,6 +40,10 @@ export function useProblemsAtGrade(label: string) {
   }, [label]);
 }
 
+export function useSessionsSince(iso: string) {
+  return useLiveQuery(() => db.sessions.where('startTime').aboveOrEqual(iso).toArray(), [iso]);
+}
+
 export function useSessionById(id: string | undefined) {
   return useLiveQuery(async () => (id ? ((await db.sessions.get(id)) ?? null) : null), [id]);
 }

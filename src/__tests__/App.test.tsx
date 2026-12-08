@@ -8,6 +8,7 @@ import type {
   useLatestEndedSession,
   useProblemsAtGrade,
   useRecentIntervalRuns,
+  useSessionsSince,
 } from '../db/index';
 
 const { mockDb } = vi.hoisted(() => ({
@@ -27,6 +28,7 @@ vi.mock('../db/index', () => ({
   useProblemsAtGrade: vi.fn<typeof useProblemsAtGrade>().mockReturnValue([]),
   useIntervalWorkouts: vi.fn<typeof useIntervalWorkouts>().mockReturnValue([]),
   useRecentIntervalRuns: vi.fn<typeof useRecentIntervalRuns>().mockReturnValue([]),
+  useSessionsSince: vi.fn<typeof useSessionsSince>().mockReturnValue([]),
 }));
 
 vi.mock('../components/DataCard', () => ({ default: () => <div>DataCard stub</div> }));

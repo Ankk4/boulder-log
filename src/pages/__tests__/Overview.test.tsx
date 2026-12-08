@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import Overview from '../Overview';
-import { useCurrentSession } from '../../db/index';
+import { useCurrentSession, useSessionsSince } from '../../db/index';
 import type { Session } from '../../types';
 
 vi.mock('../../db/index', () => ({
   useCurrentSession: vi.fn<typeof useCurrentSession>(),
+  useSessionsSince: vi.fn<typeof useSessionsSince>(),
 }));
 
 const Path = () => <div data-testid="path">{useLocation().pathname}</div>;
@@ -41,6 +42,7 @@ const renderOverview = () =>
 describe('Overview', () => {
   beforeEach(() => {
     vi.mocked(useCurrentSession).mockReturnValue(null);
+    vi.mocked(useSessionsSince).mockReturnValue([]);
   });
 
   it('shows Start session without an active session', () => {
@@ -73,11 +75,25 @@ describe('Overview', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/session');
   });
 
-  it('shows the placeholder sections', () => {
+  it('calendar and streak placeholders remain', () => {
     renderOverview();
-    for (const name of ['Calendar', 'Streak', 'Quick stats']) {
+    for (const name of ['Calendar', 'Streak']) {
       expect(screen.getByRole('heading', { level: 3, name })).toBeInTheDocument();
     }
-    expect(screen.getAllByText('Coming soon')).toHaveLength(3);
+    expect(screen.getAllByText('Coming soon')).toHaveLength(2);
+  });
+
+  it('quick stats replaces its placeholder', () => {
+    renderOverview();
+    expect(screen.getByRole('heading', { level: 3, name: 'Quick stats' })).toBeInTheDocument();
+    expect(screen.getByText('No sends yet this week')).toBeInTheDocument();
+  });
+
+  it('no zeros while loading', () => {
+    vi.mocked(useSessionsSince).mockReturnValue(undefined);
+    renderOverview();
+    expect(screen.getByRole('heading', { level: 3, name: 'Quick stats' })).toBeInTheDocument();
+    expect(screen.queryByText(/sessions/)).not.toBeInTheDocument();
+    expect(screen.queryByText('No sends yet this week')).not.toBeInTheDocument();
   });
 });
