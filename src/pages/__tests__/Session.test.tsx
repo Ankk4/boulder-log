@@ -26,6 +26,7 @@ const { mockDb } = vi.hoisted(() => ({
       get: vi.fn<typeof db.problems.get>(),
       put: vi.fn<typeof db.problems.put>(),
       delete: vi.fn<typeof db.problems.delete>(),
+      toArray: vi.fn<typeof db.problems.toArray>().mockResolvedValue([]),
     },
     attempts: {
       add: vi.fn<typeof db.attempts.add>(),
@@ -908,6 +909,55 @@ describe('Session Page', () => {
         await within(cardOf('Second Problem')).findByText('Attempt logged'),
       ).toBeInTheDocument();
       expect(within(cardOf('Test Problem')).queryByText('Attempt logged')).not.toBeInTheDocument();
+    });
+
+    describe('new bests', () => {
+      const flash = (id: string, sessionId: string, grade: string): SessionProblem => ({
+        ...mockProblem,
+        id,
+        sessionId,
+        frenchGrade: grade,
+        colorGrade: '',
+        flash: true,
+        send: true,
+      });
+
+      const saveAndEnd = () => {
+        vi.mocked(useCurrentSession).mockReturnValue(mockSession);
+        mockDb.sessions.put.mockResolvedValue('1');
+        mockDb.sessions.update.mockResolvedValue(1);
+        const view = render(ui());
+        finish();
+        fireEvent.click(screen.getByRole('button', { name: 'Save & end' }));
+        vi.mocked(useCurrentSession).mockReturnValue(null);
+        view.rerender(ui());
+      };
+
+      it('shows a new best after save and end', async () => {
+        mockDb.problems.toArray.mockResolvedValue([flash('a', 'old', '6b'), flash('b', '1', '6c')]);
+        saveAndEnd();
+        expect(await screen.findByText(/New best: flash 6c/)).toBeInTheDocument();
+        expect(screen.getByText(/Session ended\. New best: flash 6c/)).toBeInTheDocument();
+      });
+
+      it('undo hides the new-best notice', async () => {
+        mockDb.problems.toArray.mockResolvedValue([flash('a', 'old', '6b'), flash('b', '1', '6c')]);
+        saveAndEnd();
+        expect(await screen.findByText(/New best: flash 6c/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+        await waitFor(() => {
+          expect(screen.queryByText(/New best/)).not.toBeInTheDocument();
+        });
+      });
+
+      it('still ends the session when reading bests fails', async () => {
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        mockDb.problems.toArray.mockRejectedValue(new Error('boom'));
+        saveAndEnd();
+        expect(await screen.findByText('Session ended')).toBeInTheDocument();
+        expect(mockDb.sessions.put).toHaveBeenCalled();
+        errorSpy.mockRestore();
+      });
     });
 
     it('starting a session clears the Session ended undo', async () => {

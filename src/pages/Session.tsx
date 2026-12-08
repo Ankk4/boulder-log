@@ -15,6 +15,7 @@ import { insertProblem, removeProblem, replaceProblem } from '../utils/undo';
 import { newId } from '../utils/id';
 import { UNDO_WINDOW_MS, useUndoWindow } from '../hooks/useUndoWindow';
 import { removeGoalAt } from '../utils/sessions';
+import { formatNewBest, newBests, personalBests } from '../utils/personalBests';
 import { defaultSessionType } from '../utils/sessionTypes';
 import type { SessionTypeId } from '../utils/sessionTypes';
 import {
@@ -264,6 +265,16 @@ const SessionPage = () => {
           ),
       };
       const sessionId = currentSession.id;
+      let bestLines: string[] = [];
+      try {
+        const all = await db.problems.toArray();
+        bestLines = newBests(
+          personalBests(all.filter((p) => p.sessionId !== sessionId)),
+          personalBests(all),
+        ).map(formatNewBest);
+      } catch (error) {
+        console.error('Error reading personal bests:', error);
+      }
       try {
         await db.sessions.put(updatedSession);
         setPreSessionData(defaultPreSessionData);
@@ -272,11 +283,16 @@ const SessionPage = () => {
         setReview(emptyReview);
         setDurationOverride(undefined);
         void requestPersistentStorage();
-        showFeedback({ kind: 'top' }, 'Session ended', 'info', async () => {
-          await db.sessions.update(sessionId, { endTime: null, duration: undefined });
-          setPostSessionNotes(savedNotes);
-          setReview(savedReview);
-        });
+        showFeedback(
+          { kind: 'top' },
+          ['Session ended', ...bestLines].join('. '),
+          'info',
+          async () => {
+            await db.sessions.update(sessionId, { endTime: null, duration: undefined });
+            setPostSessionNotes(savedNotes);
+            setReview(savedReview);
+          },
+        );
       } catch (error) {
         console.error('Error ending session:', error);
         showSaveError({ kind: 'wrapup' });

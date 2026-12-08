@@ -44,6 +44,10 @@ export function useSessionsSince(iso: string) {
   return useLiveQuery(() => db.sessions.where('startTime').aboveOrEqual(iso).toArray(), [iso]);
 }
 
+export function useCompletedProblems() {
+  return useLiveQuery(() => db.problems.filter((p) => Boolean(p.flash || p.send)).toArray());
+}
+
 export function useSessionById(id: string | undefined) {
   return useLiveQuery(async () => (id ? ((await db.sessions.get(id)) ?? null) : null), [id]);
 }

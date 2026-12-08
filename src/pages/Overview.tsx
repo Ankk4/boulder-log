@@ -4,7 +4,9 @@ import { Link as RouterLink } from 'react-router';
 import QuickStatsCard from '../components/QuickStatsCard';
 import PageHeader from '../components/PageHeader';
 import SessionCalendar from '../components/SessionCalendar';
-import { useCurrentSession, useSessionsSince } from '../db';
+import PersonalBestsCard from '../components/PersonalBestsCard';
+import { useCompletedProblems, useCurrentSession, useSessionsSince } from '../db';
+import { personalBests } from '../utils/personalBests';
 import { monthGrid } from '../utils/weekly';
 
 const PLACEHOLDERS = ['Streak'];
@@ -33,6 +35,7 @@ function CalendarCard() {
 
 export default function Overview() {
   const session = useCurrentSession();
+  const problems = useCompletedProblems();
 
   return (
     <>
@@ -55,6 +58,7 @@ export default function Overview() {
           </Paper>
         ))}
         <QuickStatsCard />
+        {problems !== undefined && <PersonalBestsCard bests={personalBests(problems)} />}
       </Stack>
     </>
   );
