@@ -44,7 +44,7 @@ const validMs = (iso: string | null | undefined): number | null => {
 };
 
 /** Minutes spent in a session; bad values count as 0. */
-const sessionMinutes = (session: Session, now: Date): number => {
+export const sessionMinutes = (session: Session, now: Date): number => {
   const startMs = validMs(session.startTime);
   if (startMs === null) return 0;
   let minutes: number;
